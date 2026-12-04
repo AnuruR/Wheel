@@ -20,7 +20,58 @@ wheel>
 ```
 
 The rest of this file explains each step, how to make the design permanent
-in flash, and every shell command.
+in flash, and every shell command. Section 0 is the exact setup this project
+is developed on.
+
+---
+
+## 0. My setup
+
+The development machine, and the commands used on it day to day. Everything
+below is already installed and working there.
+
+| Item | Version / detail |
+|------|------------------|
+| OS | Arch Linux |
+| Board | Digilent Nexys A7-100T (`xc7a100tcsg324-1`), one USB cable to PROG/UART |
+| Vivado | 2026.1 at `/opt/Xilinx/2026.1` (synthesis and bitstream only) |
+| Programmer | openFPGALoader 1.2.0 (board name `nexys_a7_100`) |
+| RISC-V GCC | `riscv64-elf-gcc` 16.2.0 + `riscv64-elf-binutils` 2.47 |
+| Simulator | Icarus Verilog 13.0 |
+| Terminal | picocom 3.1 on `/dev/ttyUSB1` |
+
+Install (all packages are in the official Arch repos):
+
+```sh
+sudo pacman -S --needed iverilog riscv64-elf-gcc riscv64-elf-binutils openfpgaloader picocom make
+```
+
+Edit → build → run loop:
+
+```sh
+make test                                                    # simulate (optional, ~3 min)
+make bit                                                     # build build/top_wheel.bit (~2 min)
+openFPGALoader -b nexys_a7_100 build/top_wheel.bit           # load over JTAG (seconds)
+picocom -b 115200 /dev/ttyUSB1                               # shell; press CPU_RESET; quit: Ctrl-A Ctrl-X
+```
+
+When the design is final, make it permanent:
+
+```sh
+openFPGALoader -b nexys_a7_100 -f --verify -r build/top_wheel.bit   # write flash, verify, reboot from it
+```
+
+Quick checks:
+
+```sh
+openFPGALoader -b nexys_a7_100 --detect      # is the FPGA visible? (expects idcode 0x3631093)
+ls -l /dev/serial/by-id/                     # ...Digilent_USB_Device_...-if01-port0 -> ttyUSB1
+```
+
+openFPGALoader is used here instead of `make program` / `make flash`
+because it skips Vivado's start-up and writes the `.bit` straight to flash
+without the `.mcs` conversion step. Close the Vivado Hardware Manager first
+if it is open; only one program can use the JTAG cable at a time.
 
 ---
 
@@ -31,6 +82,7 @@ in flash, and every shell command.
 | Tool | Used for | Notes |
 |------|----------|-------|
 | Vivado (tested 2026.1) | bitstream, programming | `make` finds it on `PATH` or in `/opt/Xilinx/*/Vivado/bin/` |
+| openFPGALoader (optional) | faster programming / flashing | an alternative to Vivado's Hardware Manager (sections 3 and 4) |
 | RISC-V GCC | firmware | `riscv64-elf-gcc`; falls back to the copy bundled with Vivado |
 | Icarus Verilog | simulation | `iverilog`, `vvp` |
 | A serial terminal | the shell | `picocom`, `screen`, `minicom` or `tio` |
@@ -115,6 +167,12 @@ Equivalent manual command (an optional `-tclargs` picks a different `.bit`):
 vivado -mode batch -nojournal -nolog -source scripts/program.tcl -tclargs build/top_wheel.bit
 ```
 
+Faster alternative with openFPGALoader (no Vivado start-up):
+
+```sh
+openFPGALoader -b nexys_a7_100 build/top_wheel.bit
+```
+
 ---
 
 ## 4. Flash the board (permanent)
@@ -139,6 +197,16 @@ Equivalent manual command:
 ```sh
 vivado -mode batch -nojournal -nolog -source scripts/flash.tcl -tclargs build/top_wheel.bit
 ```
+
+Faster alternative with openFPGALoader. It writes the `.bit` directly, with
+no `.mcs` step; `-r` reboots the FPGA from flash afterwards:
+
+```sh
+openFPGALoader -b nexys_a7_100 -f --verify -r build/top_wheel.bit
+```
+
+Either way, the bitstream must be built with the flash settings in
+`constraints/wheel.xdc` (any `make bit` build has them).
 
 ---
 
@@ -250,6 +318,7 @@ integrated (see `CLAUDE.md`).
 | Symptom | Fix |
 |---------|-----|
 | `make program` / `make flash`: `no xc7a100t found` | Board off, wrong USB port, or cable drivers missing (section 1). Unplug and replug. |
+| openFPGALoader: `unable to open ftdi device` / device busy | Another program holds the JTAG cable. Close the Vivado Hardware Manager (or run `pkill hw_server`) and retry. |
 | `Permission denied: /dev/ttyUSB1` | Add yourself to `uucp` / `dialout` (section 1) and log in again. |
 | Terminal shows nothing | Press CPU_RESET. Check you're on `ttyUSB1` at 115200. |
 | Garbage characters | Wrong baud rate; it must be 115200. |
