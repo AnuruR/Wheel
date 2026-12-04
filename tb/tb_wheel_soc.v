@@ -5,6 +5,7 @@
 //   1. fetches from boot ROM and executes,
 //   2. writes/reads RAM (word + byte store) and drives LED = 0x05A5 then 0x3CA5,
 //   3. survives an unmapped load (bus does not hang, reads 0),
+//      writes + reads back the VGA text buffer and reads PS/2 STATUS,
 //   4. enters the switch->LED mirror loop (LEDs follow SW changes),
 //   5. never traps.
 // -----------------------------------------------------------------------------
@@ -18,12 +19,16 @@ module tb_wheel_soc;
     wire [15:0] led;
     wire        uart_txd, trap;
     reg         uart_rxd = 1'b1;        // RX line idle
+    wire [3:0]  vga_r, vga_g, vga_b;
+    wire        vga_hs, vga_vs;
 
     integer errors = 0, checks = 0, cyc = 0, k;
 
     wheel_soc #(.ROM_INIT("sim/soc_dummy.hex")) dut (
         .clk(clk), .resetn(resetn), .sw(sw), .btn(btn), .led(led),
-        .uart_txd(uart_txd), .uart_rxd(uart_rxd), .trap(trap));
+        .uart_txd(uart_txd), .uart_rxd(uart_rxd),
+        .vga_r(vga_r), .vga_g(vga_g), .vga_b(vga_b), .vga_hs(vga_hs), .vga_vs(vga_vs),
+        .ps2_clk(1'b1), .ps2_data(1'b1), .trap(trap));
 
     always @(posedge clk) cyc = cyc + 1;
 
@@ -88,6 +93,17 @@ module tb_wheel_soc;
                      n_led, led_hist[0], led_hist[1]);
         end
         $display("INFO: LED=05A5 -> 3CA5 reached at cycle %0d", cyc);
+
+        // VGA write/readback and PS/2 status read went through the SoC mux
+        checks = checks + 2;
+        if (dut.u_vga.tram[0] !== 32'h0000_3CA5) begin
+            errors = errors + 1;
+            $display("FAIL: VGA text word 0 = %h, expected 00003ca5", dut.u_vga.tram[0]);
+        end
+        if (dut.u_ram.mem[1] !== 32'h0000_3CA5) begin
+            errors = errors + 1;
+            $display("FAIL: RAM[1] = %h (VGA readback + PS/2 status), expected 00003ca5", dut.u_ram.mem[1]);
+        end
 
         // mirror loop: SW=0 at this point, so LED must go to 0
         wait_led(16'h0000, 200);

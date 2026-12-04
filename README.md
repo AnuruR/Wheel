@@ -1,23 +1,31 @@
 # WHEEL — bare-metal RISC-V SoC for the Nexys A7-100T
 
-PicoRV32 (RV32I) at 100 MHz with boot ROM, RAM, GPIO, timer and a full-duplex
-UART, running a small interactive serial shell written in C.
+PicoRV32 (RV32I) at 100 MHz with boot ROM, RAM, GPIO, timer, an 80x30 VGA
+text console, a PS/2 (USB) keyboard interface and a UART: a standalone
+computer with a small interactive shell written in C. Plug in a monitor and a
+USB keyboard and it works on its own; the UART mirrors everything for
+debugging.
 
 ## Quick start
 
-From a fresh clone, with the board plugged in over USB and switched on:
+From a fresh clone, with the board plugged in over USB and switched on, a
+VGA monitor on the **VGA** port and a USB keyboard on the **USB HOST** port:
 
 ```sh
 make bit                          # firmware + synthesis + implementation (~2 min)
 make program                      # load it onto the FPGA over JTAG
-picocom -b 115200 /dev/ttyUSB1    # open the shell, then press CPU_RESET on the board
 ```
+
+The monitor shows the shell; type on the keyboard:
 
 ```
 WHEEL OS Booting...
 Type 'help' for a list of commands.
-wheel>
+wheel> _
 ```
+
+Optional: the same console is mirrored on the serial port
+(`picocom -b 115200 /dev/ttyUSB1`), and you can type there too.
 
 The rest of this file explains each step, how to make the design permanent
 in flash, and every shell command. Section 0 is the exact setup this project
@@ -49,7 +57,7 @@ sudo pacman -S --needed iverilog riscv64-elf-gcc riscv64-elf-binutils openfpgalo
 Edit → build → run loop:
 
 ```sh
-make test                                                    # simulate (optional, ~3 min)
+make test                                                    # simulate (optional, ~4.5 min)
 make bit                                                     # build build/top_wheel.bit (~2 min)
 openFPGALoader -b nexys_a7_100 build/top_wheel.bit           # load over JTAG (seconds)
 picocom -b 115200 /dev/ttyUSB1                               # shell; press CPU_RESET; quit: Ctrl-A Ctrl-X
@@ -120,6 +128,11 @@ sudo usermod -aG dialout $USER    # Debian / Ubuntu
 
 - Connect the **PROG/UART** micro-USB port and turn the power switch on.
   That one cable carries both JTAG and the UART.
+- Monitor: any VGA monitor (or an HDMI monitor through a VGA-to-HDMI
+  adapter) on the **VGA** connector. The signal is 640x480 at 60 Hz.
+- Keyboard: a USB keyboard in the **USB HOST** port (J5). The board's PIC24
+  converts it to PS/2 for the FPGA. Plain keyboards work best; some
+  keyboards with a built-in hub or extra functions are not recognised.
 - For booting from flash (section 4), set jumper **JP1** to **QSPI**.
   JTAG programming works with any JP1 setting.
 
@@ -210,7 +223,22 @@ Either way, the bitstream must be built with the flash settings in
 
 ---
 
-## 5. Connect to the shell
+## 5. Use the computer
+
+### On the monitor and keyboard (standalone)
+
+After programming, the monitor shows the boot banner and a `wheel>` prompt
+with a blinking cursor. Type commands on the USB keyboard and press Enter.
+Press **CPU_RESET** to reboot (the screen is cleared).
+
+The keyboard supports letters, digits, symbols, Shift, Caps Lock, Space,
+Backspace, Enter (both), Tab and the numeric keypad. Arrow keys, function
+keys and Ctrl/Alt are ignored.
+
+### Over the serial port (optional)
+
+Everything printed on the monitor is also sent to the UART, and characters
+typed in a terminal are accepted like keyboard input.
 
 The board's USB chip shows up as two serial devices. **`/dev/ttyUSB1`** is the
 UART; `ttyUSB0` is used by JTAG. If you have other USB-serial adapters plugged
@@ -241,6 +269,7 @@ CPU_RESET restarts the CPU only. **PROG** reloads the whole FPGA.
 | `help` | list the available commands | `help` |
 | `sw` | read the 16 slide switches and print them in hex | `sw` → `SW = 0x00F3` |
 | `led <hex>` | set the 16 LEDs to a hex value from `0` to `FFFF` | `led A5A5` → `LED = 0xA5A5` |
+| `clear` | clear the screen | `clear` |
 
 Example session:
 
@@ -250,6 +279,7 @@ Commands:
   help        list commands
   sw          show switch state (hex)
   led <hex>   set LEDs, e.g. led A5A5
+  clear       clear the screen
 wheel> sw
 SW = 0x8001
 wheel> led A5A5
@@ -285,9 +315,12 @@ Line editing:
 | Key | Effect |
 |-----|--------|
 | any printable key | typed and echoed (a line holds up to 63 characters) |
-| `Backspace` / `Delete` | erase the last character |
-| `Enter` | run the line; `CR`, `LF` and `CR LF` all work |
+| `Backspace` (keyboard) / `Backspace`, `Delete` (terminal) | erase the last character |
+| `Enter` | run the line; on the serial port `CR`, `LF` and `CR LF` all work |
 | empty line | prints a new prompt |
+
+The screen holds 30 lines of 80 characters. Long lines wrap, and when the
+bottom is reached everything scrolls up by one line.
 
 Commands are case-sensitive (`help`, not `HELP`); spaces before and after are
 ignored.
@@ -297,16 +330,18 @@ ignored.
 ## 7. Simulation
 
 ```sh
-make test                    # every testbench (tb_top_wheel takes ~2 min)
+make test                    # every testbench (~4.5 min; tb_top_wheel ~3.5 min)
 make sim TB=tb_uart_rx       # a single testbench; fails unless it prints PASS
 make fw                      # firmware only -> firmware/firmware.hex
 make clean                   # remove simulation and firmware build outputs
 ```
 
 Testbenches: `tb_address_decoder`, `tb_memory`, `tb_gpio`, `tb_timer`,
-`tb_uart_tx`, `tb_uart_rx`, `tb_uart_peripheral`, `tb_wheel_soc` (hand-written
-hex payload) and `tb_top_wheel` (the real shell firmware driven through the
-board pins at 115200 baud).
+`tb_uart_tx`, `tb_uart_rx`, `tb_uart_peripheral`, `tb_vga_timing`,
+`tb_font_rom`, `tb_vga_text` (every pixel of four frames checked against a
+model), `tb_ps2_rx`, `tb_ps2_peripheral`, `tb_wheel_soc` (hand-written hex
+payload) and `tb_top_wheel` (the real firmware driven through the board pins:
+PS/2 keyboard and UART in, VGA text buffer and UART out).
 
 Every RTL module must have a passing self-checking testbench before it is
 integrated (see `CLAUDE.md`).
@@ -320,6 +355,8 @@ integrated (see `CLAUDE.md`).
 | `make program` / `make flash`: `no xc7a100t found` | Board off, wrong USB port, or cable drivers missing (section 1). Unplug and replug. |
 | openFPGALoader: `unable to open ftdi device` / device busy | Another program holds the JTAG cable. Close the Vivado Hardware Manager (or run `pkill hw_server`) and retry. |
 | `Permission denied: /dev/ttyUSB1` | Add yourself to `uucp` / `dialout` (section 1) and log in again. |
+| Monitor says "no signal" | Check the VGA cable, then press PROG. The design must be programmed (section 3 or 4). |
+| Keyboard does nothing | Plug it into USB HOST (J5) *before* programming or pressing PROG; try a plain keyboard without a hub. |
 | Terminal shows nothing | Press CPU_RESET. Check you're on `ttyUSB1` at 115200. |
 | Garbage characters | Wrong baud rate; it must be 115200. |
 | Board forgets the design at power-off | Use `make flash` and set JP1 to QSPI. |
@@ -338,6 +375,8 @@ integrated (see `CLAUDE.md`).
 | `0x1000_0000`               | GPIO: `LED` +0x00, `SW` +0x04, `BTN` +0x08 |
 | `0x1000_1000`               | Timer: `COUNT`, `COMPARE`, `CTRL`, `STATUS` |
 | `0x1000_2000`               | UART: `TXDATA` +0x00, `STATUS` +0x04, `RX_DATA` +0x08 |
+| `0x1000_3000 – 0x1000_3FFF` | VGA: text +0x000–0x95F (`row*80+col`), `CTRL` +0xF00, `CURSOR_X` +0xF04, `CURSOR_Y` +0xF08, `FG_COLOR` +0xF0C, `BG_COLOR` +0xF10 |
+| `0x1000_4000`               | PS/2: `RX_DATA` +0x00, `STATUS` +0x04 |
 
 Register details are in the header comment of each file in `rtl/` and in
 `firmware/wheel.h`.
@@ -350,5 +389,9 @@ tb/           self-checking Icarus testbenches (+ shared .vh helpers)
 sim/          hex images used by unit/integration testbenches
 firmware/     start.S, linker.ld, wheel.h, main.c (shell), Makefile
 constraints/  wheel.xdc (pins + flash config) + Digilent master XDC
-scripts/      build.tcl (bitstream), program.tcl (JTAG), flash.tcl (QSPI)
+scripts/      build.tcl (bitstream), program.tcl (JTAG), flash.tcl (QSPI),
+              gen_font_rom.py (regenerates rtl/font_rom.v from a BDF font)
 ```
+
+The font is Spleen 8x16 (BSD-2-Clause, https://github.com/fcambus/spleen);
+its licence is reproduced in the header of `rtl/font_rom.v`.

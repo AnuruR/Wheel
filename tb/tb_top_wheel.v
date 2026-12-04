@@ -5,9 +5,13 @@
 // Nexys A7 pins, with a terminal model at the true 115200 baud:
 //   UART_TXD_IN  <- behavioural UART driver   (what the user types)
 //   UART_RXD_OUT -> behavioural UART monitor  (what the terminal shows)
-// Checks: boot banner + prompt, echo, help, sw, led <hex> (incl. 0x prefix),
-// backspace / DEL editing, bad arguments, unknown command, CR LF handling,
-// button pin order, and CPU_RESETN reboot.
+//   PS2_CLK/DATA <- behavioural PS/2 keyboard  (standalone input)
+//   VGA text RAM -> read back to check what the monitor shows
+// Checks: boot banner + prompt (UART and screen), echo, help, sw, led <hex>
+// (incl. 0x prefix), backspace / DEL editing, bad arguments, unknown command,
+// CR LF handling, PS/2 typing incl. Backspace and Shift, VGA echo + output,
+// VGA scrolling (> 30 lines of output), HS pin running at 31.25 kHz,
+// button pin order, and CPU_RESETN reboot (screen cleared).
 // -----------------------------------------------------------------------------
 module tb_top_wheel;
 
@@ -24,16 +28,103 @@ module tb_top_wheel;
     wire        UART_RXD_OUT;
     reg         uart_drv_line = 1'b1;
     wire        uart_line = UART_RXD_OUT;
+    wire [3:0]  VGA_R, VGA_G, VGA_B;
+    wire        VGA_HS, VGA_VS;
+    reg         ps2_clk_line = 1'b1, ps2_data_line = 1'b1;
 
     integer errors = 0, checks = 0, k, mark;
 
     top_wheel #(.ROM_INIT("firmware/firmware.hex")) dut (
         .CLK100MHZ(CLK100MHZ), .CPU_RESETN(CPU_RESETN), .SW(SW),
         .BTNC(BTNC), .BTNU(BTNU), .BTNL(BTNL), .BTNR(BTNR), .BTND(BTND),
-        .LED(LED), .UART_RXD_OUT(UART_RXD_OUT), .UART_TXD_IN(uart_drv_line));
+        .LED(LED), .UART_RXD_OUT(UART_RXD_OUT), .UART_TXD_IN(uart_drv_line),
+        .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_HS(VGA_HS), .VGA_VS(VGA_VS),
+        .PS2_CLK(ps2_clk_line), .PS2_DATA(ps2_data_line));
 
     `include "uart_monitor.vh"
     `include "uart_driver.vh"
+    `include "ps2_device.vh"
+
+    // ---------------------------------------------------- VGA screen model
+    function [7:0] vga_char(input integer row, input integer col);
+        integer idx;
+        reg [31:0] w;
+        begin
+            idx = row * 80 + col;
+            w = dut.u_soc.u_vga.tram[idx / 4];
+            vga_char = w[8 * (idx % 4) +: 8];
+        end
+    endfunction
+
+    // Row number (0-29) whose text contains string s, searching from the
+    // bottom; -1 if it is not on screen.
+    function integer vga_find(input [8*80-1:0] s, input integer len);
+        integer r, c, j;
+        reg m;
+        begin
+            vga_find = -1;
+            for (r = 29; r >= 0 && vga_find < 0; r = r - 1)
+                for (c = 0; c + len <= 80 && vga_find < 0; c = c + 1) begin
+                    m = 1;
+                    for (j = 0; j < len; j = j + 1)
+                        if (vga_char(r, c + j) !== s[8*(len-1-j) +: 8]) m = 0;
+                    if (m) vga_find = r;
+                end
+        end
+    endfunction
+
+    task expect_screen(input [8*80-1:0] s, input integer len);
+        begin
+            checks = checks + 1;
+            if (vga_find(s, len) < 0) begin
+                errors = errors + 1;
+                $display("\nFAIL: VGA screen missing \"%0s\"", s);
+            end
+        end
+    endtask
+
+    task expect_row_starts(input integer row, input [8*80-1:0] s, input integer len);
+        integer j;
+        reg m;
+        begin
+            m = 1;
+            for (j = 0; j < len; j = j + 1)
+                if (vga_char(row, j) !== s[8*(len-1-j) +: 8]) m = 0;
+            checks = checks + 1;
+            if (!m) begin
+                errors = errors + 1;
+                $display("\nFAIL: VGA row %0d does not start with \"%0s\"", row, s);
+            end
+        end
+    endtask
+
+    task dump_screen;
+        integer r, c;
+        begin
+            $display("\n---------------------------- VGA text buffer ----------------------------");
+            for (r = 0; r < 30; r = r + 1) begin
+                $write("%2d|", r);
+                for (c = 0; c < 80; c = c + 1) $write("%c", vga_char(r, c));
+                $write("|\n");
+            end
+            $display("cursor at row %0d col %0d", dut.u_soc.u_vga.cur_y, dut.u_soc.u_vga.cur_x);
+        end
+    endtask
+
+    // ------------------------------------------------- PS/2 keyboard model
+    localparam K_ENTER = 8'h5A, K_BKSP = 8'h66, K_LSHIFT = 8'h12, K_SPACE = 8'h29;
+
+    // Type a key sequence (scan codes, make+break each) then Enter, and wait
+    // for the shell's next prompt (seen on the UART mirror).
+    task ps2_command(input [8*16-1:0] codes, input integer n);
+        integer i;
+        begin
+            mark = rx_count;
+            for (i = 0; i < n; i = i + 1) ps2_tap(codes[8*(n-1-i) +: 8]);
+            ps2_tap(K_ENTER);
+            wait_prompt(mark);
+        end
+    endtask
 
     always @(posedge CLK100MHZ) if (dut.u_soc.trap) begin
         $display("FAIL: CPU trapped (addr %h)", dut.u_soc.mem_addr);
@@ -139,6 +230,15 @@ module tb_top_wheel;
             $display("\nFAIL: banner is not the first output");
         end
         expect_text(0, "Type 'help'", 11);
+        expect_row_starts(0, "WHEEL OS Booting...", 19);
+        expect_row_starts(1, "Type 'help'", 11);
+        expect_row_starts(2, "wheel> ", 7);
+        checks = checks + 1;
+        if (dut.u_soc.u_vga.cur_y !== 5'd2 || dut.u_soc.u_vga.cur_x !== 7'd7) begin
+            errors = errors + 1;
+            $display("\nFAIL: VGA cursor at (%0d,%0d), expected row 2 col 7",
+                     dut.u_soc.u_vga.cur_y, dut.u_soc.u_vga.cur_x);
+        end
 
         // ---- help (also checks the echo) ----
         command("help", 4);
@@ -147,6 +247,8 @@ module tb_top_wheel;
         expect_text(mark, "  help", 6);
         expect_text(mark, "  sw", 4);
         expect_text(mark, "  led <hex>", 11);
+        expect_text(mark, "  clear", 7);
+        expect_screen("  led <hex>   set LEDs", 22);
 
         // ---- sw ----
         SW = 16'hBEEF;
@@ -198,6 +300,64 @@ module tb_top_wheel;
         end
         expect_text(mark, "SW = 0x0042", 11);
 
+        // ---- PS/2 keyboard: "led 43x<BS>21" Enter -> led 4321 ----
+        ps2_bit_ns = 20000;            // 50 kHz: faster than real keyboards, saves sim time
+        ps2_command({8'h4B, 8'h24, 8'h23, K_SPACE, 8'h25, 8'h26, 8'h22, K_BKSP,
+                     8'h1E, 8'h16}, 10);
+        expect_led(16'h4321);
+        expect_text(mark, "LED = 0x4321", 12);
+        expect_screen("wheel> led 4321", 15);
+        expect_screen("LED = 0x4321", 12);
+
+        // ---- PS/2 Shift: Shift+l, e, d -> "LED" (unknown, case-sensitive) ----
+        mark = rx_count;
+        ps2_send(K_LSHIFT);
+        ps2_tap(8'h4B); ps2_tap(8'h24); ps2_tap(8'h23);
+        ps2_send(8'hF0); ps2_send(K_LSHIFT);
+        ps2_tap(K_ENTER);
+        wait_prompt(mark);
+        expect_text(mark, "unknown command: LED", 20);
+        expect_screen("unknown command: LED", 20);
+
+        checks = checks + 1;
+        if (dut.u_soc.u_ps2.rx_overrun || dut.u_soc.u_ps2.rx_error) begin
+            errors = errors + 1;
+            $display("\nFAIL: PS/2 overrun/error flagged");
+        end
+
+        // ---- VGA scrolling: > 30 lines printed, banner scrolled away ----
+        dump_screen;
+        checks = checks + 1;
+        if (vga_find("WHEEL OS", 8) >= 0) begin
+            errors = errors + 1;
+            $display("FAIL: banner still on screen - no scrolling happened");
+        end
+        expect_row_starts(29, "wheel> ", 7);
+        expect_row_starts(28, "unknown command: LED", 20);
+        checks = checks + 1;
+        if (dut.u_soc.u_vga.cur_y !== 5'd29 || dut.u_soc.u_vga.cur_x !== 7'd7) begin
+            errors = errors + 1;
+            $display("FAIL: VGA cursor at (%0d,%0d), expected row 29 col 7",
+                     dut.u_soc.u_vga.cur_y, dut.u_soc.u_vga.cur_x);
+        end
+
+        // ---- VGA_HS pin: 31.25 kHz -> 31 or 32 falling edges in 1 ms ----
+        begin : hs_rate
+            integer n_hs, t;
+            reg hs_q;
+            n_hs = 0; hs_q = VGA_HS;
+            for (t = 0; t < 100000; t = t + 1) begin
+                @(posedge CLK100MHZ);
+                if (hs_q && !VGA_HS) n_hs = n_hs + 1;
+                hs_q = VGA_HS;
+            end
+            checks = checks + 1;
+            if (n_hs < 31 || n_hs > 32) begin
+                errors = errors + 1;
+                $display("FAIL: %0d VGA_HS pulses in 1 ms, expected 31-32", n_hs);
+            end
+        end
+
         // ---- no UART errors were flagged by the hardware ----
         checks = checks + 1;
         if (dut.u_soc.u_uart.rx_overrun || dut.u_soc.u_uart.rx_ferr) begin
@@ -223,6 +383,13 @@ module tb_top_wheel;
         CPU_RESETN = 1;
         wait_prompt(mark);
         expect_text(mark, "WHEEL OS Booting...", 19);
+        expect_row_starts(0, "WHEEL OS Booting...", 19);   // screen cleared on boot
+        expect_row_starts(2, "wheel> ", 7);
+        checks = checks + 1;
+        if (vga_find("unknown command", 15) >= 0) begin
+            errors = errors + 1;
+            $display("\nFAIL: screen not cleared after reset");
+        end
         command("led C0DE", 8);
         expect_led(16'hC0DE);
 

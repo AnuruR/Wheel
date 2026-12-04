@@ -10,6 +10,8 @@
   - `0x1000_0000 - 0x1000_00FF`: GPIO (LEDs at `0x00`, Switches at `0x04`, Buttons at `0x08`)
   - `0x1000_1000 - 0x1000_10FF`: Timer
   - `0x1000_2000 - 0x1000_20FF`: UART TX/RX
+  - `0x1000_3000 - 0x1000_3FFF`: VGA text console (80x30, regs at +0xF00)
+  - `0x1000_4000 - 0x1000_40FF`: PS/2 keyboard (RX only)
 
 ## Toolchain & Simulation Rules
 - **Simulator:** Icarus Verilog (`iverilog -Wall -g2005`).

@@ -4,25 +4,27 @@
 module tb_address_decoder;
 
     reg  [31:0] addr;
-    wire sel_rom, sel_ram, sel_gpio, sel_timer, sel_uart, sel_none;
+    wire sel_rom, sel_ram, sel_gpio, sel_timer, sel_uart, sel_vga, sel_ps2, sel_none;
     integer errors = 0;
     integer checks = 0;
 
     address_decoder dut (
         .addr(addr), .sel_rom(sel_rom), .sel_ram(sel_ram), .sel_gpio(sel_gpio),
-        .sel_timer(sel_timer), .sel_uart(sel_uart), .sel_none(sel_none)
+        .sel_timer(sel_timer), .sel_uart(sel_uart), .sel_vga(sel_vga), .sel_ps2(sel_ps2),
+        .sel_none(sel_none)
     );
 
-    // expected = {rom, ram, gpio, timer, uart, none}
-    localparam [5:0] E_ROM = 6'b100000, E_RAM = 6'b010000, E_GPIO = 6'b001000,
-                     E_TMR = 6'b000100, E_UART = 6'b000010, E_NONE = 6'b000001;
+    // expected = {rom, ram, gpio, timer, uart, vga, ps2, none}
+    localparam [7:0] E_ROM = 8'b10000000, E_RAM = 8'b01000000, E_GPIO = 8'b00100000,
+                     E_TMR = 8'b00010000, E_UART = 8'b00001000, E_VGA = 8'b00000100,
+                     E_PS2 = 8'b00000010, E_NONE = 8'b00000001;
 
-    task check(input [31:0] a, input [5:0] exp);
-        reg [5:0] got;
+    task check(input [31:0] a, input [7:0] exp);
+        reg [7:0] got;
         begin
             addr = a;
             #1;
-            got = {sel_rom, sel_ram, sel_gpio, sel_timer, sel_uart, sel_none};
+            got = {sel_rom, sel_ram, sel_gpio, sel_timer, sel_uart, sel_vga, sel_ps2, sel_none};
             checks = checks + 1;
             if (got !== exp) begin
                 errors = errors + 1;
@@ -62,6 +64,20 @@ module tb_address_decoder;
         check(32'h1000_2004, E_UART);
         check(32'h1000_20FF, E_UART);
         check(32'h1000_2100, E_NONE);
+        check(32'h1000_2FFC, E_NONE);
+        // VGA (4 KB window)
+        check(32'h1000_3000, E_VGA);
+        check(32'h1000_3123, E_VGA);
+        check(32'h1000_395F, E_VGA);
+        check(32'h1000_3F00, E_VGA);
+        check(32'h1000_3FFC, E_VGA);
+        // PS/2
+        check(32'h1000_4000, E_PS2);
+        check(32'h1000_4004, E_PS2);
+        check(32'h1000_40FC, E_PS2);
+        check(32'h1000_4100, E_NONE);
+        check(32'h1000_5000, E_NONE);
+        check(32'h1001_3000, E_NONE);
         // Aliasing checks (upper address bits must matter)
         check(32'h8000_0000, E_NONE);
         check(32'h9000_0000, E_NONE);

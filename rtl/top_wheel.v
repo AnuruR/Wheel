@@ -21,7 +21,14 @@ module top_wheel #(
     input  wire        BTND,
     output wire [15:0] LED,
     output wire        UART_RXD_OUT,    // FPGA -> USB-UART bridge (our TX)
-    input  wire        UART_TXD_IN      // USB-UART bridge -> FPGA (our RX)
+    input  wire        UART_TXD_IN,     // USB-UART bridge -> FPGA (our RX)
+    output wire [3:0]  VGA_R,
+    output wire [3:0]  VGA_G,
+    output wire [3:0]  VGA_B,
+    output wire        VGA_HS,
+    output wire        VGA_VS,
+    input  wire        PS2_CLK,         // USB HID host (PIC24) -> PS/2 keyboard
+    input  wire        PS2_DATA
 );
 
     // ---- reset: active-low pin -> active-high internal -> synchronised ----
@@ -45,6 +52,13 @@ module top_wheel #(
         .led     (LED),
         .uart_txd(UART_RXD_OUT),
         .uart_rxd(UART_TXD_IN),
+        .vga_r   (VGA_R),
+        .vga_g   (VGA_G),
+        .vga_b   (VGA_B),
+        .vga_hs  (VGA_HS),
+        .vga_vs  (VGA_VS),
+        .ps2_clk (PS2_CLK),
+        .ps2_data(PS2_DATA),
         .trap    ()
     );
 
