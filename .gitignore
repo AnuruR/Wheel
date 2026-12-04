@@ -1,0 +1,35 @@
+# Simulation / bitstream outputs (keep the directory: build.tcl writes into it)
+build/*
+!build/.gitkeep
+*.vvp
+*.vcd
+*.fst
+*.log
+
+# Firmware build products (regenerate with `make fw`)
+firmware/*.o
+firmware/*.elf
+firmware/*.bin
+firmware/*.hex
+firmware/*.lst
+firmware/*.map
+firmware/*.pad
+
+# Vivado scratch
+.Xil/
+*.jou
+*.str
+clockInfo.txt
+usage_statistics_webtalk.*
+vivado*.backup.*
+*.cache/
+*.runs/
+*.hw/
+*.ip_user_files/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+.claude/settings.local.json

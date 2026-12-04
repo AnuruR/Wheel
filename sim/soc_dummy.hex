@@ -1,0 +1,24 @@
+// -----------------------------------------------------------------------------
+// NEXUS dummy firmware payload for tb/tb_nexus_soc.v (boot ROM image).
+// Hand-written RV32I machine code, one 32-bit word per line, address 0x0.
+// (Encodings cross-checked against riscv64-unknown-elf-as / objdump.)
+// -----------------------------------------------------------------------------
+100000b7    // 0x00  lui   x1, 0x10000      x1 = 0x1000_0000 (GPIO)
+00010237    // 0x04  lui   x4, 0x10         x4 = 0x0001_0000 (RAM)
+5a500113    // 0x08  addi  x2, x0, 0x5A5
+00222023    // 0x0C  sw    x2, 0(x4)        RAM[0] = 0x000005A5
+00022183    // 0x10  lw    x3, 0(x4)
+0030a023    // 0x14  sw    x3, 0(x1)        LED = 0x05A5
+03c00293    // 0x18  addi  x5, x0, 0x3C
+005200a3    // 0x1C  sb    x5, 1(x4)        RAM[0] = 0x00003CA5 (byte lane 1)
+200003b7    // 0x20  lui   x7, 0x20000      x7 = 0x2000_0000 (unmapped)
+0003a303    // 0x24  lw    x6, 0(x7)        unmapped read -> must return 0
+00022183    // 0x28  lw    x3, 0(x4)
+006181b3    // 0x2C  add   x3, x3, x6
+0030a023    // 0x30  sw    x3, 0(x1)        LED = 0x3CA5
+0040a183    // 0x34  loop: lw x3, 4(x1)     x3 = SW
+0030a023    // 0x38  sw    x3, 0(x1)        LED = SW
+ff9ff06f    // 0x3C  jal   x0, loop         (-8)
+// pad: make $readmemh cover the full 4096-word ROM
+@0FFF
+00000000
