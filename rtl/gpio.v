@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS GPIO peripheral (base 0x1000_0000)
+// WHEEL GPIO peripheral (base 0x1000_0000)
 //
 //   0x00  LED   R/W  [15:0] drives LED[15:0] (byte strobes honoured)
 //   0x04  SW    R    [15:0] slide switches  (2-FF synchronised)

@@ -1,5 +1,5 @@
 /*
- * nexus.h - NEXUS SoC memory map and peripheral register definitions
+ * wheel.h - WHEEL SoC memory map and peripheral register definitions
  *
  *   0x0000_0000  Boot ROM  (16 KB)
  *   0x0001_0000  RAM       (64 KB)
@@ -7,13 +7,13 @@
  *   0x1000_1000  Timer
  *   0x1000_2000  UART
  */
-#ifndef NEXUS_H
-#define NEXUS_H
+#ifndef WHEEL_H
+#define WHEEL_H
 
 #include <stdint.h>
 
-#define NEXUS_CLK_HZ        100000000u
-#define NEXUS_UART_BAUD     115200u
+#define WHEEL_CLK_HZ        100000000u
+#define WHEEL_UART_BAUD     115200u
 
 #define REG32(addr)         (*(volatile uint32_t *)(addr))
 
@@ -58,4 +58,4 @@
 #define UART_STATUS_RX_OVERRUN   (1u << 2)  /* W1C: byte lost, RX FIFO was full    */
 #define UART_STATUS_RX_FRAME_ERR (1u << 3)  /* W1C: byte lost, bad stop bit        */
 
-#endif /* NEXUS_H */
+#endif /* WHEEL_H */

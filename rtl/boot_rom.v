@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS boot ROM (16 KB, inferred Block RAM, initialised with $readmemh)
+// WHEEL boot ROM (16 KB, inferred Block RAM, initialised with $readmemh)
 //
 // Slave side of the PicoRV32 native memory interface. `valid` must already be
 // qualified with the address-decoder select (mem_valid & sel_rom).

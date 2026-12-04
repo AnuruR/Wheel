@@ -1,4 +1,4 @@
-# NEXUS firmware build
+# WHEEL firmware build
 #
 #   make                       -> firmware.elf, firmware.bin, firmware.hex, firmware.lst
 #   make CROSS=<prefix>        use a different toolchain prefix, e.g.
@@ -40,7 +40,7 @@ OBJS := start.o main.o
 
 all: firmware.hex firmware.lst
 
-%.o: %.c nexus.h
+%.o: %.c wheel.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: %.S

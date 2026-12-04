@@ -1,14 +1,14 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS board top - Digilent Nexys A7-100T
-// Port names match the Digilent master XDC (see constraints/nexus.xdc).
+// WHEEL board top - Digilent Nexys A7-100T
+// Port names match the Digilent master XDC (see constraints/wheel.xdc).
 //
 // CPU_RESETN (active-low push button) is synchronised to CLK100MHZ with
 // asynchronous assertion and synchronous release, then fed to the SoC as an
 // active-low synchronous reset (PicoRV32 convention). Internally the
 // "reset asserted" condition is therefore rst = ~resetn (active high).
 // -----------------------------------------------------------------------------
-module top_nexus #(
+module top_wheel #(
     parameter ROM_INIT = "firmware.hex"
 ) (
     input  wire        CLK100MHZ,
@@ -34,7 +34,7 @@ module top_nexus #(
     wire rst    = rst_sync[3];          // active high, synchronous release
     wire resetn = ~rst;
 
-    nexus_soc #(
+    wheel_soc #(
         .ROM_INIT         (ROM_INIT),
         .UART_CLKS_PER_BIT(868)
     ) u_soc (

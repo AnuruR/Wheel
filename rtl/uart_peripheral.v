@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS UART peripheral (base 0x1000_2000) - full-duplex, 115200 8N1
+// WHEEL UART peripheral (base 0x1000_2000) - full-duplex, 115200 8N1
 //
 //   0x00  TXDATA   W     [7:0] byte to transmit (reads as 0)
 //   0x04  STATUS   R/W1C bit0 TX_BUSY       (R)   transmitter busy

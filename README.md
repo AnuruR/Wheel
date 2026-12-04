@@ -1,4 +1,4 @@
-# NEXUS — bare-metal RISC-V SoC for the Nexys A7-100T
+# WHEEL — bare-metal RISC-V SoC for the Nexys A7-100T
 
 PicoRV32 (RV32I) at 100 MHz with boot ROM, RAM, GPIO, timer and a full-duplex
 UART, running a small interactive serial shell written in C.
@@ -14,17 +14,17 @@ UART, running a small interactive serial shell written in C.
 | `0x1000_2000`               | UART: `TXDATA` +0x00, `STATUS` +0x04, `RX_DATA` +0x08 |
 
 Register details are in the header comment of each file in `rtl/` and in
-`firmware/nexus.h`.
+`firmware/wheel.h`.
 
 ## Layout
 
 ```
-rtl/          Verilog-2001 RTL (top_nexus.v = board top, nexus_soc.v = SoC)
+rtl/          Verilog-2001 RTL (top_wheel.v = board top, wheel_soc.v = SoC)
 tb/           self-checking Icarus testbenches (+ shared .vh helpers)
 sim/          hex images used by unit/integration testbenches
-firmware/     start.S, linker.ld, nexus.h, main.c (shell), Makefile
-constraints/  nexus.xdc (pins used) + Digilent master XDC for reference
-scripts/      build.tcl (Vivado non-project flow -> build/top_nexus.bit)
+firmware/     start.S, linker.ld, wheel.h, main.c (shell), Makefile
+constraints/  wheel.xdc (pins used) + Digilent master XDC for reference
+scripts/      build.tcl (Vivado non-project flow -> build/top_wheel.bit)
 ```
 
 ## Requirements
@@ -39,9 +39,9 @@ scripts/      build.tcl (Vivado non-project flow -> build/top_nexus.bit)
 ```sh
 make fw                      # build firmware/firmware.hex
 make sim TB=tb_uart_rx       # run one testbench (fails unless it prints PASS)
-make test                    # run every testbench (tb_top_nexus takes ~2 min)
+make test                    # run every testbench (tb_top_wheel takes ~2 min)
 
-make fw && vivado -mode batch -source scripts/build.tcl   # -> build/top_nexus.bit
+make fw && vivado -mode batch -source scripts/build.tcl   # -> build/top_wheel.bit
 ```
 
 Every RTL module must have a passing self-checking testbench before it is
@@ -49,14 +49,14 @@ integrated (see `CLAUDE.md`).
 
 ## On the board
 
-Program `build/top_nexus.bit`, then open a terminal on the board's USB-UART
+Program `build/top_wheel.bit`, then open a terminal on the board's USB-UART
 (usually `/dev/ttyUSB1`) at 115200 8N1, e.g. `picocom -b 115200 /dev/ttyUSB1`,
 and press CPU_RESET:
 
 ```
-NEXUS OS Booting...
+WHEEL OS Booting...
 Type 'help' for a list of commands.
-nexus> led A5A5
+wheel> led A5A5
 LED = 0xA5A5
 ```
 

@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// Board-level testbench: top_nexus running the real compiled shell firmware
+// Board-level testbench: top_wheel running the real compiled shell firmware
 // (firmware/firmware.hex, built by `make fw`), driven only through the
 // Nexys A7 pins, with a terminal model at the true 115200 baud:
 //   UART_TXD_IN  <- behavioural UART driver   (what the user types)
@@ -9,7 +9,7 @@
 // backspace / DEL editing, bad arguments, unknown command, CR LF handling,
 // button pin order, and CPU_RESETN reboot.
 // -----------------------------------------------------------------------------
-module tb_top_nexus;
+module tb_top_wheel;
 
     localparam UART_BIT_NS = 868 * 10;
     localparam CHAR_NS     = 10 * UART_BIT_NS;
@@ -27,7 +27,7 @@ module tb_top_nexus;
 
     integer errors = 0, checks = 0, k, mark;
 
-    top_nexus #(.ROM_INIT("firmware/firmware.hex")) dut (
+    top_wheel #(.ROM_INIT("firmware/firmware.hex")) dut (
         .CLK100MHZ(CLK100MHZ), .CPU_RESETN(CPU_RESETN), .SW(SW),
         .BTNC(BTNC), .BTNU(BTNU), .BTNL(BTNL), .BTNR(BTNR), .BTND(BTND),
         .LED(LED), .UART_RXD_OUT(UART_RXD_OUT), .UART_TXD_IN(uart_drv_line));
@@ -48,9 +48,9 @@ module tb_top_nexus;
     function prompt_at_end(input integer dummy);
         begin
             prompt_at_end = (rx_count >= 7) &&
-                rx_buf[rx_count-7] == "n" && rx_buf[rx_count-6] == "e" &&
-                rx_buf[rx_count-5] == "x" && rx_buf[rx_count-4] == "u" &&
-                rx_buf[rx_count-3] == "s" && rx_buf[rx_count-2] == ">" &&
+                rx_buf[rx_count-7] == "w" && rx_buf[rx_count-6] == "h" &&
+                rx_buf[rx_count-5] == "e" && rx_buf[rx_count-4] == "e" &&
+                rx_buf[rx_count-3] == "l" && rx_buf[rx_count-2] == ">" &&
                 rx_buf[rx_count-1] == " ";
         end
     endfunction
@@ -132,9 +132,9 @@ module tb_top_nexus;
         // ---- boot: banner, hint, prompt ----
         #200 CPU_RESETN = 1;
         wait_prompt(0);
-        expect_text(0, {"NEXUS OS Booting...", 8'h0D, 8'h0A}, 21);
+        expect_text(0, {"WHEEL OS Booting...", 8'h0D, 8'h0A}, 21);
         checks = checks + 1;
-        if (!contains(0, "NEXUS OS", 8) || rx_buf[0] !== "N") begin
+        if (!contains(0, "WHEEL OS", 8) || rx_buf[0] !== "W") begin
             errors = errors + 1;
             $display("\nFAIL: banner is not the first output");
         end
@@ -189,7 +189,7 @@ module tb_top_nexus;
         #(20 * CHAR_NS);
         n_prompts = 0;
         for (p = mark; p + 7 <= rx_count; p = p + 1)
-            if (rx_buf[p] == "n" && rx_buf[p+1] == "e" && rx_buf[p+2] == "x" &&
+            if (rx_buf[p] == "w" && rx_buf[p+1] == "h" && rx_buf[p+2] == "e" &&
                 rx_buf[p+5] == ">") n_prompts = n_prompts + 1;
         checks = checks + 1;
         if (n_prompts != 1) begin
@@ -222,13 +222,13 @@ module tb_top_nexus;
         mark = rx_count;
         CPU_RESETN = 1;
         wait_prompt(mark);
-        expect_text(mark, "NEXUS OS Booting...", 19);
+        expect_text(mark, "WHEEL OS Booting...", 19);
         command("led C0DE", 8);
         expect_led(16'hC0DE);
 
         $display("");
-        if (errors == 0) $display("PASS: tb_top_nexus (%0d checks)", checks);
-        else             $display("FAIL: tb_top_nexus (%0d errors / %0d checks)", errors, checks);
+        if (errors == 0) $display("PASS: tb_top_wheel (%0d checks)", checks);
+        else             $display("FAIL: tb_top_wheel (%0d errors / %0d checks)", errors, checks);
         $finish;
     end
 

@@ -38,7 +38,7 @@ module tb_uart_peripheral;
     localparam ST_TX_BUSY = 1, ST_RX_VALID = 2, ST_OVR = 4, ST_FERR = 8;
     integer rx_k;
 
-    reg [8*12-1:0] msg1 = "Hello NEXUS!";
+    reg [8*12-1:0] msg1 = "Hello WHEEL!";
     reg [8*4-1:0]  msg2 = "ABCD";
 
     task putc_polled(input [7:0] c);

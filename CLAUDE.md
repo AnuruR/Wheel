@@ -1,4 +1,4 @@
-# NEXUS FPGA Mini-Computer (Digilent Nexys A7-100T)
+# WHEEL FPGA Mini-Computer (Digilent Nexys A7-100T)
 
 ## Architecture Overview
 - **CPU:** PicoRV32 (RV32I instruction set).
