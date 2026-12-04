@@ -1,14 +1,14 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
 // SoC integration testbench: runs the hand-assembled payload sim/soc_dummy.hex
-// on the real PicoRV32 inside nexus_soc and checks that the CPU
+// on the real PicoRV32 inside wheel_soc and checks that the CPU
 //   1. fetches from boot ROM and executes,
 //   2. writes/reads RAM (word + byte store) and drives LED = 0x05A5 then 0x3CA5,
 //   3. survives an unmapped load (bus does not hang, reads 0),
 //   4. enters the switch->LED mirror loop (LEDs follow SW changes),
 //   5. never traps.
 // -----------------------------------------------------------------------------
-module tb_nexus_soc;
+module tb_wheel_soc;
 
     reg clk = 0, resetn = 0;
     always #5 clk = ~clk;
@@ -21,7 +21,7 @@ module tb_nexus_soc;
 
     integer errors = 0, checks = 0, cyc = 0, k;
 
-    nexus_soc #(.ROM_INIT("sim/soc_dummy.hex")) dut (
+    wheel_soc #(.ROM_INIT("sim/soc_dummy.hex")) dut (
         .clk(clk), .resetn(resetn), .sw(sw), .btn(btn), .led(led),
         .uart_txd(uart_txd), .uart_rxd(uart_rxd), .trap(trap));
 
@@ -104,8 +104,8 @@ module tb_nexus_soc;
         end
 
         $display("INFO: %0d instruction fetches in %0d cycles", n_fetch, cyc);
-        if (errors == 0) $display("PASS: tb_nexus_soc (%0d checks)", checks);
-        else             $display("FAIL: tb_nexus_soc (%0d errors / %0d checks)", errors, checks);
+        if (errors == 0) $display("PASS: tb_wheel_soc (%0d checks)", checks);
+        else             $display("FAIL: tb_wheel_soc (%0d errors / %0d checks)", errors, checks);
         $finish;
     end
 

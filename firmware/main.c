@@ -1,5 +1,5 @@
 /*
- * main.c - NEXUS OS (bare metal) interactive serial shell
+ * main.c - WHEEL OS (bare metal) interactive serial shell
  *
  * 115200 8N1. Prints the boot banner, then runs a small REPL:
  *   help         list commands
@@ -9,7 +9,7 @@
  * Line editing: characters are echoed as typed, Backspace/DEL erases, and a
  * line ends on CR or LF (a CR LF pair counts as one line ending).
  */
-#include "nexus.h"
+#include "wheel.h"
 
 #define LINE_MAX 64
 
@@ -216,11 +216,11 @@ int main(void)
 {
     char line[LINE_MAX];
 
-    uart_puts("NEXUS OS Booting...\n");
+    uart_puts("WHEEL OS Booting...\n");
     uart_puts("Type 'help' for a list of commands.\n");
 
     for (;;) {
-        uart_puts("nexus> ");
+        uart_puts("wheel> ");
         read_line(line, LINE_MAX);
         execute(line);
     }

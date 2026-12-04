@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS UART transmitter - 8N1, LSB first.
+// WHEEL UART transmitter - 8N1, LSB first.
 // Default CLKS_PER_BIT = 868  ->  100 MHz / 868 = 115207 baud (+0.006 %).
 //
 // Pulse `start` for one cycle while `busy` is low to send `data`.

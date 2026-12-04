@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS timer (base 0x1000_1000) - 32-bit up-counter clocked at 100 MHz
+// WHEEL timer (base 0x1000_1000) - 32-bit up-counter clocked at 100 MHz
 //
 //   0x00  COUNT    R/W  current count (increments every clock while EN=1)
 //   0x04  COMPARE  R/W  match value

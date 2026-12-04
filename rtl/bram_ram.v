@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS main RAM (64 KB, inferred Block RAM with byte write enables)
+// WHEEL main RAM (64 KB, inferred Block RAM with byte write enables)
 //
 // Slave side of the PicoRV32 native memory interface. `valid` must already be
 // qualified with the decoder select (mem_valid & sel_ram). mem_wstrb selects

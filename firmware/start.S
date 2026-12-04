@@ -1,5 +1,5 @@
 /*
- * start.S - NEXUS reset entry point
+ * start.S - WHEEL reset entry point
  *
  * PicoRV32 resets to 0x0000_0000 (PROGADDR_RESET). We:
  *   1. set up the stack pointer (top of RAM, from linker.ld),

@@ -1,5 +1,5 @@
 /*
- * linker.ld - NEXUS SoC memory layout
+ * linker.ld - WHEEL SoC memory layout
  *
  * Code and read-only data execute in place from the 16 KB boot ROM.
  * .data is stored in ROM and copied to RAM by start.S; .bss is zeroed there.

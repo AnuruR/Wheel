@@ -1,4 +1,4 @@
-# NEXUS SoC - simulation Makefile
+# WHEEL SoC - simulation Makefile
 #
 #   make sim TB=tb_gpio        build + run one testbench (fails unless it prints PASS)
 #   make test                  run every testbench in tb/
@@ -29,7 +29,7 @@ $(BUILD)/%.vvp: tb/%.v $(RTL) $(wildcard tb/*.vh) | $(BUILD)
 	$(IVERILOG) $(IVFLAGS) -s $* -o $@ $< $(RTL)
 
 # The firmware-level testbench runs the real compiled C program.
-$(BUILD)/tb_top_nexus.vvp: firmware/firmware.hex
+$(BUILD)/tb_top_wheel.vvp: firmware/firmware.hex
 
 firmware/firmware.hex: fw
 

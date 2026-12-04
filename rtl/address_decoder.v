@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS address decoder
+// WHEEL address decoder
 //
 // Purely combinational: maps a PicoRV32 byte address to exactly one select.
 //   0x0000_0000 - 0x0000_3FFF  Boot ROM  (16 KB)

@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// NEXUS dummy firmware payload for tb/tb_nexus_soc.v (boot ROM image).
+// WHEEL dummy firmware payload for tb/tb_wheel_soc.v (boot ROM image).
 // Hand-written RV32I machine code, one 32-bit word per line, address 0x0.
 // (Encodings cross-checked against riscv64-unknown-elf-as / objdump.)
 // -----------------------------------------------------------------------------

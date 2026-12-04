@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS UART receiver - 8N1, LSB first.
+// WHEEL UART receiver - 8N1, LSB first.
 // Default CLKS_PER_BIT = 868  ->  115200 baud from 100 MHz.
 //
 //  * `rx` is asynchronous; it passes through a two-flop synchroniser.

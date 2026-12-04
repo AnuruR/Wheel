@@ -1,6 +1,6 @@
 `timescale 1ns / 1ps
 // -----------------------------------------------------------------------------
-// NEXUS SoC - PicoRV32 (RV32I) + boot ROM + RAM + GPIO + timer + UART
+// WHEEL SoC - PicoRV32 (RV32I) + boot ROM + RAM + GPIO + timer + UART
 //
 // The PicoRV32 native bus is decoded by address_decoder; every slave gets
 // valid = mem_valid & sel_x and returns a registered single-cycle ready.
@@ -9,7 +9,7 @@
 // Accesses to unmapped addresses are completed by a dummy responder that
 // returns 0, so a stray pointer cannot hang the bus.
 // -----------------------------------------------------------------------------
-module nexus_soc #(
+module wheel_soc #(
     parameter ROM_INIT          = "firmware/firmware.hex",
     parameter UART_CLKS_PER_BIT = 868                   // 115200 @ 100 MHz
 ) (
