@@ -58,4 +58,29 @@
 #define UART_STATUS_RX_OVERRUN   (1u << 2)  /* W1C: byte lost, RX FIFO was full    */
 #define UART_STATUS_RX_FRAME_ERR (1u << 3)  /* W1C: byte lost, bad stop bit        */
 
+/* ---- VGA text console (80 x 30, 8x16 font, 640x480) --------------------- */
+#define VGA_BASE            0x10003000u
+#define VGA_COLS            80
+#define VGA_ROWS            30
+#define VGA_TEXT            ((volatile uint8_t  *)VGA_BASE)  /* [row*80+col] */
+#define VGA_TEXT32          ((volatile uint32_t *)VGA_BASE)  /* 4 cells/word */
+#define VGA_CTRL            REG32(VGA_BASE + 0xF00)   /* R/W */
+#define VGA_CURSOR_X        REG32(VGA_BASE + 0xF04)   /* R/W [6:0] column */
+#define VGA_CURSOR_Y        REG32(VGA_BASE + 0xF08)   /* R/W [4:0] row    */
+#define VGA_FG_COLOR        REG32(VGA_BASE + 0xF0C)   /* R/W [11:0] RGB   */
+#define VGA_BG_COLOR        REG32(VGA_BASE + 0xF10)   /* R/W [11:0] RGB   */
+
+#define VGA_CTRL_CURSOR_EN      (1u << 0)
+#define VGA_CTRL_CURSOR_BLINK   (1u << 1)
+#define VGA_RGB(r, g, b)        ((((r) & 0xFu) << 8) | (((g) & 0xFu) << 4) | ((b) & 0xFu))
+
+/* ---- PS/2 keyboard (receive only, scan code set 2) ---------------------- */
+#define PS2_BASE            0x10004000u
+#define PS2_RXDATA          REG32(PS2_BASE + 0x00)    /* R [7:0], read pops */
+#define PS2_STATUS          REG32(PS2_BASE + 0x04)    /* R / W1C (error bits) */
+
+#define PS2_STATUS_RX_VALID     (1u << 0)   /* RX_DATA holds a byte (16-deep FIFO) */
+#define PS2_STATUS_RX_OVERRUN   (1u << 1)   /* W1C: byte lost, FIFO was full      */
+#define PS2_STATUS_RX_ERROR     (1u << 2)   /* W1C: frame dropped (parity etc.)   */
+
 #endif /* WHEEL_H */
