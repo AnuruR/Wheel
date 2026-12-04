@@ -1,9 +1,15 @@
-# WHEEL SoC - simulation Makefile
+# WHEEL SoC - top-level Makefile
 #
 #   make sim TB=tb_gpio        build + run one testbench (fails unless it prints PASS)
 #   make test                  run every testbench in tb/
 #   make fw                    build firmware/firmware.hex
+#   make bit                   firmware + Vivado synth/impl -> build/top_wheel.bit
+#   make program               load build/top_wheel.bit over JTAG (until power-off)
+#   make flash                 write build/top_wheel.bit to QSPI flash (permanent)
 #   make clean
+#
+# Vivado is found on PATH, else the newest /opt/Xilinx/*/Vivado/bin/vivado;
+# override with  make bit VIVADO=/path/to/vivado
 #
 # Override the cross-compiler prefix for firmware if needed, e.g.
 #   make fw CROSS=/opt/Xilinx/2026.1/gnu/riscv/lin/bin/riscv64-unknown-elf-
@@ -17,7 +23,11 @@ RTL      := $(wildcard rtl/*.v)
 TBS      := $(basename $(notdir $(wildcard tb/tb_*.v)))
 BUILD    := build
 
-.PHONY: sim test fw clean
+VIVADO   ?= $(or $(shell command -v vivado 2>/dev/null),\
+                 $(lastword $(sort $(wildcard /opt/Xilinx/*/Vivado/bin/vivado))),vivado)
+VIVADO_BATCH = $(VIVADO) -mode batch -nojournal
+
+.PHONY: sim test fw bit program flash clean
 .SECONDARY:
 
 sim: $(BUILD)/$(TB).vvp
@@ -35,6 +45,18 @@ firmware/firmware.hex: fw
 
 fw:
 	$(MAKE) -C firmware $(if $(CROSS),CROSS=$(CROSS))
+
+bit: fw | $(BUILD)
+	$(VIVADO_BATCH) -log $(BUILD)/vivado_build.log -source scripts/build.tcl
+	@grep -q "All user specified timing constraints are met" $(BUILD)/timing.rpt \
+	  && echo "=== build/top_wheel.bit ready (timing met) ===" \
+	  || { echo "*** timing NOT met - see build/timing.rpt ***"; exit 1; }
+
+program:
+	$(VIVADO_BATCH) -log $(BUILD)/vivado_program.log -source scripts/program.tcl
+
+flash:
+	$(VIVADO_BATCH) -log $(BUILD)/vivado_flash.log -source scripts/flash.tcl
 
 test:
 	@set -e; for t in $(TBS); do $(MAKE) --no-print-directory sim TB=$$t; done
