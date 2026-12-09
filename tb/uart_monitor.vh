@@ -7,7 +7,8 @@
 // Received bytes are appended to rx_buf[0..rx_count-1]; framing errors are
 // counted in `errors`. Samples each bit in its centre.
 // -----------------------------------------------------------------------------
-reg [7:0] rx_buf [0:1023];
+localparam RX_BUF_LEN = 16384;
+reg [7:0] rx_buf [0:RX_BUF_LEN-1];
 integer   rx_count = 0;
 reg [7:0] rx_byte;
 integer   rx_i;
@@ -30,8 +31,13 @@ initial begin : uart_monitor
                 errors = errors + 1;
                 $display("FAIL: UART framing error (stop bit) at %0t", $time);
             end
-            rx_buf[rx_count] = rx_byte;
-            rx_count = rx_count + 1;
+            if (rx_count < RX_BUF_LEN) begin
+                rx_buf[rx_count] = rx_byte;
+                rx_count = rx_count + 1;
+            end else begin
+                errors = errors + 1;
+                $display("FAIL: uart_monitor rx_buf full (%0d bytes)", RX_BUF_LEN);
+            end
             if (uart_mon_echo) $write("%c", rx_byte);
         end
     end

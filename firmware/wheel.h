@@ -6,6 +6,8 @@
  *   0x1000_0000  GPIO
  *   0x1000_1000  Timer
  *   0x1000_2000  UART
+ *   0x1000_3000  VGA text console (80 x 30, registers at +0xF00)
+ *   0x1000_4000  PS/2 keyboard (receive only)
  */
 #ifndef WHEEL_H
 #define WHEEL_H

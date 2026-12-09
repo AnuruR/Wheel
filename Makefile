@@ -41,7 +41,12 @@ $(BUILD)/%.vvp: tb/%.v $(RTL) $(wildcard tb/*.vh) | $(BUILD)
 # The firmware-level testbench runs the real compiled C program.
 $(BUILD)/tb_top_wheel.vvp: firmware/firmware.hex
 
-firmware/firmware.hex: fw
+# Rebuild the image only when a firmware source changed (`make fw` always
+# runs the firmware Makefile, which is itself incremental).
+FW_SRC := $(wildcard firmware/*.c firmware/*.h firmware/*.S) firmware/linker.ld
+
+firmware/firmware.hex: $(FW_SRC)
+	$(MAKE) -C firmware $(if $(CROSS),CROSS=$(CROSS))
 
 fw:
 	$(MAKE) -C firmware $(if $(CROSS),CROSS=$(CROSS))

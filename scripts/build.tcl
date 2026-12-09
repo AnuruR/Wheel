@@ -7,4 +7,7 @@ opt_design
 place_design
 route_design
 report_timing_summary -file ./build/timing.rpt
+report_utilization    -file ./build/utilization.rpt
+report_drc            -file ./build/drc.rpt
+report_methodology    -file ./build/methodology.rpt
 write_bitstream -force ./build/top_wheel.bit

@@ -7,11 +7,15 @@
 //   UART_RXD_OUT -> behavioural UART monitor  (what the terminal shows)
 //   PS2_CLK/DATA <- behavioural PS/2 keyboard  (standalone input)
 //   VGA text RAM -> read back to check what the monitor shows
-// Checks: boot banner + prompt (UART and screen), echo, help, sw, led <hex>
-// (incl. 0x prefix), backspace / DEL editing, bad arguments, unknown command,
-// CR LF handling, PS/2 typing incl. Backspace and Shift, VGA echo + output,
-// VGA scrolling (> 30 lines of output), HS pin running at 31.25 kHz,
-// button pin order, and CPU_RESETN reboot (screen cleared).
+// Checks: boot banner + prompt (UART and screen), echo, help, sw, btn,
+// led <hex> (incl. 0x prefix), color, peek / poke (incl. misaligned address),
+// uptime (against simulation time, and cleared by reset), backspace / DEL
+// editing, Tab / Esc ignored, the 63-character line limit, bad arguments,
+// unknown command, CR LF handling, PS/2 typing incl. Backspace, Shift,
+// Caps Lock (incl. a held, auto-repeating Caps Lock key), E0 extended keys
+// (arrows ignored, keypad Enter and /), VGA echo + output, VGA scrolling
+// (> 30 lines of output), HS pin running at 31.25 kHz, button pin order, and
+// CPU_RESETN reboot (screen cleared).
 // -----------------------------------------------------------------------------
 module tb_top_wheel;
 
@@ -112,7 +116,8 @@ module tb_top_wheel;
     endtask
 
     // ------------------------------------------------- PS/2 keyboard model
-    localparam K_ENTER = 8'h5A, K_BKSP = 8'h66, K_LSHIFT = 8'h12, K_SPACE = 8'h29;
+    localparam K_ENTER = 8'h5A, K_BKSP = 8'h66, K_LSHIFT = 8'h12, K_SPACE = 8'h29,
+               K_CAPS  = 8'h58, K_TAB  = 8'h0D, K_ESC    = 8'h76;
 
     // Type a key sequence (scan codes, make+break each) then Enter, and wait
     // for the shell's next prompt (seen on the UART mirror).
@@ -147,15 +152,18 @@ module tb_top_wheel;
     endfunction
 
     // Wait until the shell prints a fresh prompt after index `from`.
+    // The limit (2000 characters of UART time) only matters on failure; the
+    // longest output, "help", is ~600 characters.
+    localparam PROMPT_TIMEOUT_NS = 2000 * CHAR_NS;
     task wait_prompt(input integer from);
         integer t;
         begin
             t = 0;
-            while (!(rx_count >= from + 7 && prompt_at_end(0)) && t < 400 * CHAR_NS) begin
+            while (!(rx_count >= from + 7 && prompt_at_end(0)) && t < PROMPT_TIMEOUT_NS) begin
                 #1000;
                 t = t + 1000;
             end
-            if (t >= 400 * CHAR_NS) begin
+            if (t >= PROMPT_TIMEOUT_NS) begin
                 $display("\nFAIL: timeout waiting for prompt");
                 errors = errors + 1;
             end
@@ -215,13 +223,86 @@ module tb_top_wheel;
         end
     endtask
 
+    task expect_colors(input [11:0] fg, input [11:0] bg);
+        begin
+            checks = checks + 1;
+            if (dut.u_soc.u_vga.fg !== fg || dut.u_soc.u_vga.bg !== bg) begin
+                errors = errors + 1;
+                $display("\nFAIL: VGA FG/BG = %h/%h, expected %h/%h",
+                         dut.u_soc.u_vga.fg, dut.u_soc.u_vga.bg, fg, bg);
+            end
+        end
+    endtask
+
+    // An E0-prefixed (extended) key press + release: E0 code, E0 F0 code.
+    task ps2_tap_ext(input [7:0] code);
+        begin
+            ps2_send(8'hE0); ps2_send(code);
+            ps2_send(8'hE0); ps2_send(8'hF0); ps2_send(code);
+        end
+    endtask
+
+    // Index of the first occurrence of s in rx_buf[from .. rx_count), or -1.
+    function integer text_index(input integer from, input [SW_-1:0] s, input integer len);
+        integer i, j;
+        reg     m;
+        begin
+            text_index = -1;
+            for (i = from; i + len <= rx_count && text_index < 0; i = i + 1) begin
+                m = 1;
+                for (j = 0; j < len; j = j + 1)
+                    if (rx_buf[i+j] !== s[8*(len-1-j) +: 8]) m = 0;
+                if (m) text_index = i;
+            end
+        end
+    endfunction
+
+    function is_digit(input [7:0] c);
+        is_digit = (c >= "0" && c <= "9");
+    endfunction
+
+    // Run "uptime" and check the printed "Uptime: 0:00:SS.mmm" against the
+    // simulation time elapsed since CPU_RESETN was released at t_boot (ns).
+    // The firmware truncates to whole ms, so allow 1 ms below the window.
+    task check_uptime(input [63:0] t_boot);
+        reg [63:0] t1, t2;
+        integer    at, ms, lo, hi;
+        begin
+            t1 = $time;
+            command("uptime", 6);
+            t2 = $time;
+            at = text_index(mark, "Uptime: 0:00:", 13);
+            checks = checks + 1;
+            if (at < 0 || !is_digit(rx_buf[at+13]) || !is_digit(rx_buf[at+14]) ||
+                rx_buf[at+15] !== "." || !is_digit(rx_buf[at+16]) ||
+                !is_digit(rx_buf[at+17]) || !is_digit(rx_buf[at+18])) begin
+                errors = errors + 1;
+                $display("\nFAIL: uptime output not in the form \"Uptime: 0:00:SS.mmm\"");
+            end else begin
+                ms = (rx_buf[at+13] - "0") * 10000 + (rx_buf[at+14] - "0") * 1000 +
+                     (rx_buf[at+16] - "0") * 100   + (rx_buf[at+17] - "0") * 10 +
+                     (rx_buf[at+18] - "0");
+                lo = (t1 - t_boot) / 1000000 - 1;
+                hi = (t2 - t_boot) / 1000000;
+                $display("\nINFO: uptime printed %0d ms, expected %0d .. %0d ms", ms, lo, hi);
+                checks = checks + 1;
+                if (ms < lo || ms > hi) begin
+                    errors = errors + 1;
+                    $display("FAIL: uptime %0d ms outside %0d .. %0d ms", ms, lo, hi);
+                end
+            end
+        end
+    endtask
+
     integer n_prompts, p;
+    reg [63:0] t_boot;
 
     initial begin
         uart_mon_echo = 1;
 
         // ---- boot: banner, hint, prompt ----
         #200 CPU_RESETN = 1;
+        t_boot = $time;
         wait_prompt(0);
         expect_text(0, {"WHEEL OS Booting...", 8'h0D, 8'h0A}, 21);
         checks = checks + 1;
@@ -246,9 +327,14 @@ module tb_top_wheel;
         expect_text(mark, "Commands:", 9);
         expect_text(mark, "  help", 6);
         expect_text(mark, "  sw", 4);
+        expect_text(mark, "  btn", 5);
         expect_text(mark, "  led <hex>", 11);
+        expect_text(mark, "  color <fg> <bg>", 17);
+        expect_text(mark, "  peek <addr>", 13);
+        expect_text(mark, "  poke <addr> <val>", 19);
+        expect_text(mark, "  uptime", 8);
         expect_text(mark, "  clear", 7);
-        expect_screen("  led <hex>   set LEDs", 22);
+        expect_screen("  led <hex>           set LEDs", 30);
 
         // ---- sw ----
         SW = 16'hBEEF;
@@ -283,6 +369,80 @@ module tb_top_wheel;
         expect_led(16'h8765);                          // unchanged
         command("foo", 3);
         expect_text(mark, "unknown command: foo", 20);
+
+        // ---- Tab and Esc are ignored by the line editor ----
+        command({"s", 8'h09, "w", 8'h1B}, 4);
+        expect_text(mark, "SW = 0x0042", 11);
+
+        // ---- line limit: 70 chars typed, only the first 63 are kept ----
+        command({"foo", {67{"x"}}}, 70);
+        expect_text(mark, {"unknown command: foo", {60{"x"}}}, 80);
+        expect_text(mark, {"xxx  (type"}, 10);
+        checks = checks + 1;
+        if (contains(mark, {"foo", {61{"x"}}}, 64)) begin
+            errors = errors + 1;
+            $display("\nFAIL: line buffer kept more than 63 characters");
+        end
+
+        // ---- btn: {D,R,L,U,C} = bits 4..0 ----
+        command("btn", 3);
+        expect_text(mark, {"BTN = 0x00", 8'h0D}, 11);
+        BTNC = 1; BTNR = 1;
+        command("btn", 3);
+        expect_text(mark, {"BTN = 0x09 C R", 8'h0D}, 15);
+        BTNC = 0; BTNR = 0;
+
+        // ---- color <fg> <bg> ----
+        command("color 0F0 000", 13);
+        expect_text(mark, "FG = 0x0F0  BG = 0x000", 22);
+        expect_colors(12'h0F0, 12'h000);
+        command("color 123 123", 13);                  // invisible text refused
+        expect_text(mark, "error: foreground and background are the same", 45);
+        command("color 1000 0", 12);                   // > 12 bits
+        expect_text(mark, "error", 5);
+        command("color 1 2 3", 11);                    // too many values
+        expect_text(mark, "error", 5);
+        command("color 7", 7);                         // too few values
+        expect_text(mark, "error", 5);
+        expect_colors(12'h0F0, 12'h000);               // unchanged by errors
+        command("color", 5);                           // no args: show + usage
+        expect_text(mark, "FG = 0x0F0  BG = 0x000", 22);
+        expect_text(mark, "usage: color", 12);
+        command("color 0xfff 0", 13);                  // back to white on black
+        expect_colors(12'hFFF, 12'h000);
+
+        // ---- peek / poke ----
+        command("poke 10000000 BEEF", 18);             // GPIO LED register
+        expect_text(mark, "[0x10000000] <- 0x0000BEEF", 26);
+        expect_led(16'hBEEF);
+        command("peek 10000004", 13);                  // GPIO SW register
+        expect_text(mark, "[0x10000004] = 0x00000042", 25);
+        command("poke 0x18000 12345678", 21);          // RAM, well below the stack
+        command("peek 00018000", 13);
+        expect_text(mark, "[0x00018000] = 0x12345678", 25);
+        checks = checks + 1;
+        if (dut.u_soc.u_ram.mem[(32'h18000 - 32'h10000) / 4] !== 32'h12345678) begin
+            errors = errors + 1;
+            $display("\nFAIL: poke did not reach RAM");
+        end
+        command("peek 20000000", 13);                  // unmapped: reads 0
+        expect_text(mark, "[0x20000000] = 0x00000000", 25);
+        command("peek 10000002", 13);                  // misaligned: refused, no trap
+        expect_text(mark, "error: address must be a multiple of 4", 38);
+        command("poke 10000001 0", 15);
+        expect_text(mark, "error: address must be a multiple of 4", 38);
+        expect_led(16'hBEEF);
+        command("peek", 4);
+        expect_text(mark, "usage: peek", 11);
+        command("poke", 4);
+        expect_text(mark, "usage: poke", 11);
+        command("poke 18000", 10);                     // value missing
+        expect_text(mark, "error", 5);
+        command("peek 1g", 7);
+        expect_text(mark, "error", 5);
+
+        // ---- uptime (cycle counter, checked against simulation time) ----
+        check_uptime(t_boot);
 
         // ---- CR LF counts as one line ending (only one new prompt) ----
         mark = rx_count;
@@ -358,6 +518,58 @@ module tb_top_wheel;
             end
         end
 
+        // ---- PS/2 Caps Lock: tap -> letters upper case ----
+        ps2_tap(K_CAPS);
+        ps2_command({8'h4B, 8'h24, 8'h23}, 3);         // l e d -> "LED"
+        expect_text(mark, "unknown command: LED", 20);
+
+        // ---- Caps Lock + Shift -> lower case again ----
+        mark = rx_count;
+        ps2_send(K_LSHIFT);
+        ps2_tap(8'h1B); ps2_tap(8'h1D);                // s w
+        ps2_send(8'hF0); ps2_send(K_LSHIFT);
+        ps2_tap(K_ENTER);
+        wait_prompt(mark);
+        expect_text(mark, "SW = 0x0042", 11);
+
+        // ---- a held Caps Lock auto-repeats its make code: toggle once ----
+        ps2_send(K_CAPS); ps2_send(K_CAPS); ps2_send(K_CAPS); ps2_send(K_CAPS);
+        ps2_send(8'hF0);  ps2_send(K_CAPS);            // -> Caps Lock off
+        ps2_command({8'h1B, 8'h1D}, 2);                // s w
+        expect_text(mark, "SW = 0x0042", 11);
+
+        // ---- E0 extended keys: arrows ignored (their codes without E0 are
+        //      keypad 4 / 8), keypad Enter runs the line ----
+        mark = rx_count;
+        ps2_tap(8'h1B);                                // s
+        ps2_tap_ext(8'h6B);                            // Left  (keypad 4 w/o E0)
+        ps2_tap_ext(8'h75);                            // Up    (keypad 8 w/o E0)
+        ps2_tap(8'h1D);                                // w
+        ps2_tap_ext(K_ENTER);                          // keypad Enter
+        wait_prompt(mark);
+        expect_text(mark, "SW = 0x0042", 11);
+        expect_row_starts(27, "wheel> sw ", 10);       // nothing between s and w
+        expect_row_starts(28, "SW = 0x0042", 11);
+
+        // ---- keypad / (E0 4A); its E0 F0 4A release adds nothing ----
+        mark = rx_count;
+        ps2_tap(8'h1C);                                // a
+        ps2_tap_ext(8'h4A);                            // keypad /
+        ps2_tap(8'h32);                                // b
+        ps2_tap(K_ENTER);
+        wait_prompt(mark);
+        expect_text(mark, "unknown command: a/b  (type", 27);
+
+        // ---- PS/2 Tab and Esc are ignored by the line editor ----
+        ps2_command({8'h1B, K_TAB, 8'h1D, K_ESC}, 4);  // s Tab w Esc
+        expect_text(mark, "SW = 0x0042", 11);
+
+        checks = checks + 1;
+        if (dut.u_soc.u_ps2.rx_overrun || dut.u_soc.u_ps2.rx_error) begin
+            errors = errors + 1;
+            $display("\nFAIL: PS/2 overrun/error flagged");
+        end
+
         // ---- no UART errors were flagged by the hardware ----
         checks = checks + 1;
         if (dut.u_soc.u_uart.rx_overrun || dut.u_soc.u_uart.rx_ferr) begin
@@ -381,6 +593,7 @@ module tb_top_wheel;
         expect_led(16'h0000);
         mark = rx_count;
         CPU_RESETN = 1;
+        t_boot = $time;
         wait_prompt(mark);
         expect_text(mark, "WHEEL OS Booting...", 19);
         expect_row_starts(0, "WHEEL OS Booting...", 19);   // screen cleared on boot
@@ -392,6 +605,7 @@ module tb_top_wheel;
         end
         command("led C0DE", 8);
         expect_led(16'hC0DE);
+        check_uptime(t_boot);                          // counter restarted at reset
 
         $display("");
         if (errors == 0) $display("PASS: tb_top_wheel (%0d checks)", checks);

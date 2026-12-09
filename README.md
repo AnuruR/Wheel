@@ -57,7 +57,7 @@ sudo pacman -S --needed iverilog riscv64-elf-gcc riscv64-elf-binutils openfpgalo
 Edit → build → run loop:
 
 ```sh
-make test                                                    # simulate (optional, ~4.5 min)
+make test                                                    # simulate (optional, ~12 min)
 make bit                                                     # build build/top_wheel.bit (~2 min)
 openFPGALoader -b nexys_a7_100 build/top_wheel.bit           # load over JTAG (seconds)
 picocom -b 115200 /dev/ttyUSB1                               # shell; press CPU_RESET; quit: Ctrl-A Ctrl-X
@@ -151,6 +151,8 @@ This builds `firmware/firmware.hex` first, then runs `scripts/build.tcl`
 |--------|----------|
 | `build/top_wheel.bit` | the bitstream |
 | `build/timing.rpt` | timing summary |
+| `build/utilization.rpt` | LUTs, flip-flops, Block RAMs used |
+| `build/drc.rpt`, `build/methodology.rpt` | design-rule and methodology checks |
 | `build/vivado_build.log` | full Vivado log |
 
 Equivalent manual commands:
@@ -268,7 +270,12 @@ CPU_RESET restarts the CPU only. **PROG** reloads the whole FPGA.
 |---------|--------------|---------|
 | `help` | list the available commands | `help` |
 | `sw` | read the 16 slide switches and print them in hex | `sw` → `SW = 0x00F3` |
+| `btn` | show which of the five push buttons are held | `btn` → `BTN = 0x09 C R` |
 | `led <hex>` | set the 16 LEDs to a hex value from `0` to `FFFF` | `led A5A5` → `LED = 0xA5A5` |
+| `color <fg> <bg>` | set the text and background colours (12-bit RGB, `0` to `FFF` each) | `color 0F0 000` → green on black |
+| `peek <addr>` | read a 32-bit word from any address (hex) | `peek 10000004` → `[0x10000004] = 0x00008001` |
+| `poke <addr> <val>` | write a 32-bit word to any address (hex) | `poke 10000000 FF` → LEDs 0-7 on |
+| `uptime` | time since the last reset, as h:mm:ss.ms | `uptime` → `Uptime: 0:02:13.457` |
 | `clear` | clear the screen | `clear` |
 
 Example session:
@@ -276,10 +283,15 @@ Example session:
 ```
 wheel> help
 Commands:
-  help        list commands
-  sw          show switch state (hex)
-  led <hex>   set LEDs, e.g. led A5A5
-  clear       clear the screen
+  help                list commands
+  sw                  show switch state (hex)
+  btn                 show push-button state
+  led <hex>           set LEDs, e.g. led A5A5
+  color <fg> <bg>     set text colours, e.g. color 0F0 000
+  peek <addr>         read a 32-bit word (hex address)
+  poke <addr> <val>   write a 32-bit word
+  uptime              time since reset
+  clear               clear the screen
 wheel> sw
 SW = 0x8001
 wheel> led A5A5
@@ -310,14 +322,51 @@ unknown command: blink  (type 'help')
 `sw`: bit *n* is switch SW*n* (SW0 is the rightmost switch); a switch in the
 up position reads as 1.
 
+`btn`: bits 0-4 are BTNC, BTNU, BTNL, BTNR, BTND; the names of the buttons
+held down are listed after the value (`BTN = 0x09 C R`).
+
+`color <fg> <bg>`: each value is 12-bit RGB, one hex digit per channel
+(`F00` red, `0F0` green, `00F` blue, `FFF` white). The colours apply to the
+whole screen. Equal colours are refused, because the text would vanish.
+With no arguments it prints the current colours.
+
+```
+wheel> color 0F0 000
+FG = 0x0F0  BG = 0x000
+wheel> color fff 0
+FG = 0xFFF  BG = 0x000
+```
+
+`peek <addr>` / `poke <addr> <val>`: read or write one 32-bit word anywhere
+in the memory map (see Reference below); values are hex, up to 8 digits, with
+an optional `0x`. The address must be a multiple of 4, because the CPU halts
+on a misaligned access. Unmapped addresses read as 0. These are debugging
+tools: a `poke` into the first bytes of RAM (the shell's variables) or near
+its top (the stack) can crash the shell; `0x0001_8000` is a safe scratch
+address. Peeking `RX_DATA` of the UART or PS/2 consumes a byte.
+CPU_RESET recovers from anything.
+
+```
+wheel> poke 10000000 A5
+[0x10000000] <- 0x000000A5
+wheel> peek 10000000
+[0x10000000] = 0x000000A5
+wheel> peek 10000002
+error: address must be a multiple of 4
+```
+
+`uptime`: hours:minutes:seconds.milliseconds since power-up or CPU_RESET,
+from the CPU's 100 MHz cycle counter (wraps after about 49 days).
+
 Line editing:
 
 | Key | Effect |
 |-----|--------|
-| any printable key | typed and echoed (a line holds up to 63 characters) |
+| any printable key | typed and echoed (a line holds up to 63 characters; extra ones are ignored) |
 | `Backspace` (keyboard) / `Backspace`, `Delete` (terminal) | erase the last character |
 | `Enter` | run the line; on the serial port `CR`, `LF` and `CR LF` all work |
 | empty line | prints a new prompt |
+| `Tab`, `Esc`, arrow keys | ignored |
 
 The screen holds 30 lines of 80 characters. Long lines wrap, and when the
 bottom is reached everything scrolls up by one line.
@@ -330,7 +379,7 @@ ignored.
 ## 7. Simulation
 
 ```sh
-make test                    # every testbench (~4.5 min; tb_top_wheel ~3.5 min)
+make test                    # every testbench (~12 min; tb_top_wheel ~10.5 min)
 make sim TB=tb_uart_rx       # a single testbench; fails unless it prints PASS
 make fw                      # firmware only -> firmware/firmware.hex
 make clean                   # remove simulation and firmware build outputs
@@ -341,7 +390,10 @@ Testbenches: `tb_address_decoder`, `tb_memory`, `tb_gpio`, `tb_timer`,
 `tb_font_rom`, `tb_vga_text` (every pixel of four frames checked against a
 model), `tb_ps2_rx`, `tb_ps2_peripheral`, `tb_wheel_soc` (hand-written hex
 payload) and `tb_top_wheel` (the real firmware driven through the board pins:
-PS/2 keyboard and UART in, VGA text buffer and UART out).
+PS/2 keyboard and UART in, VGA text buffer and UART out; every shell command,
+line editing, Shift / Caps Lock / extended keys, scrolling and reset).
+`tb_top_wheel` is slow because the terminal model runs at the true 115200
+baud; the other thirteen take about a minute together.
 
 Every RTL module must have a passing self-checking testbench before it is
 integrated (see `CLAUDE.md`).
