@@ -165,6 +165,32 @@ vivado -mode batch -nojournal -log build/vivado_build.log -source scripts/build.
 When you change only `firmware/main.c`, run `make bit` again. The firmware
 lives in on-chip ROM, so it is part of the bitstream.
 
+### Opening the design in the Vivado GUI
+
+`make bit` uses Vivado's non-project (script) mode, so the repository has no
+`.xpr` file. To get one:
+
+```sh
+make project                      # builds firmware, writes vivado/wheel.xpr
+make gui                          # opens it in Vivado (no PATH setup needed)
+```
+
+Or start Vivado yourself and use *File > Open Project*. A plain `vivado`
+command only works after `source /opt/Xilinx/2026.1/Vivado/settings64.sh`
+(see section 1); otherwise use the full path
+`/opt/Xilinx/2026.1/Vivado/bin/vivado`.
+
+The project references the files in `rtl/`, `tb/`, `constraints/` and
+`firmware/firmware.hex` in place, so editing in Vivado edits the real files.
+`vivado/` is generated (git-ignored); run `make project` again to recreate it.
+
+- **Generate Bitstream** in the GUI writes `vivado/wheel.runs/impl_1/top_wheel.bit`.
+- After changing `firmware/main.c`, run `make fw` first, then re-run synthesis.
+- **Run Simulation** uses the Vivado simulator. Pick the testbench with
+  *Simulation Sources > right-click > Set as Top* (default `tb_gpio`).
+  `tb_memory`, `tb_wheel_soc` and `tb_top_wheel` load `.hex` files by paths
+  relative to the repository root, so run those three with `make sim` instead.
+
 ---
 
 ## 3. Program the FPGA over JTAG (temporary)

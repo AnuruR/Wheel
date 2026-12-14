@@ -16,6 +16,7 @@ firmware/*.map
 firmware/*.pad
 
 # Vivado scratch
+vivado/
 .Xil/
 *.jou
 *.str
