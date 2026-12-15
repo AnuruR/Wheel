@@ -1,11 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for ps2_rx.
-//   1. Typical scancode bytes at 12.5 kHz, then at the 10 kHz / 16.7 kHz
-//      limits of the PS/2 spec
-//   2. Parity error and bad stop bit -> error pulse, no valid
-//   3. Clock glitches (200 ns spikes) while idle and mid-frame are filtered
-//   4. A truncated frame followed by silence times out (error) and the next
-//      frame is received correctly
+// Testbench for ps2_rx.
 module tb_ps2_rx;
 
     reg clk = 0, resetn = 0;

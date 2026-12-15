@@ -1,17 +1,5 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// Self-checking testbench for vga_text (80x30 text console, 640x480 VGA).
-//
-// A reference model (text array + the font ROM contents) predicts the colour,
-// HS and VS of EVERY pixel; the DUT output is compared on every pixel for
-// four full frames:
-//   frame A/B : cursor enabled + blinking (BLINK_BIT=0 -> toggles each frame)
-//               -> the cursor underscore (16 px) shows in exactly one of them
-//   frame C   : blink disabled -> cursor steady (16 px)
-//   frame D   : cursor disabled -> 0 cursor px; new colours
-// Also: CPU byte / word writes, readback of text RAM and registers, blanking
-// outside the active area, and sync pulses aligned with the pixel data.
-// -----------------------------------------------------------------------------
+// Testbench for vga_text. Compares every pixel of four frames with a model.
 module tb_vga_text;
 
     localparam BASE = 32'h1000_3000;
@@ -38,7 +26,7 @@ module tb_vga_text;
 
     `include "bus_master.vh"
 
-    // ------------------------------------------------------------ model
+    // model
     reg [7:0]  model [0:2399];
     reg [11:0] m_fg = 12'hFFF, m_bg = 12'h000;
     reg [1:0]  m_ctrl = 2'b11;
@@ -60,7 +48,7 @@ module tb_vga_text;
         end
     endtask
 
-    // ------------------------------------------------- pixel checker
+    // pixel checker
     reg        checking = 0, have = 0;
     reg  [9:0] px, py;
     reg  [7:0] pf;
@@ -150,13 +138,13 @@ module tb_vga_text;
         resetn = 1;
         repeat (5) @(posedge clk);
 
-        // ---- register reset values ----
+        // register reset values
         rd_check(CTRL, 32'h3);
         rd_check(FG,   32'hFFF);
         rd_check(BG,   32'h000);
         rd_check(BASE + 0, 32'h2020_2020);       // buffer starts as spaces
 
-        // ---- text: byte writes, word write, readback ----
+        // text: byte writes, word write, readback
         put_str(0, 0, "Hello, WHEEL!", 13);
         put_str(12, 33, "0123456789 {}|~", 15);
         put_str(29, 70, "bottom", 6);
@@ -166,7 +154,7 @@ module tb_vga_text;
         rd_check(BASE + 0, "lleH");               // little-endian word "Hell"
         rd_check(BASE + 2396, "ZYXW");
 
-        // ---- registers ----
+        // registers
         wr(FG, 32'hF80);   m_fg = 12'hF80;       // orange on dark blue
         wr(BG, 32'h013);   m_bg = 12'h013;
         wr(CURX, 32'd20);  m_cx = 20;            // cursor on a blank cell
@@ -177,7 +165,7 @@ module tb_vga_text;
         rd_check(CURY, 32'd5);
         rd_check(BASE + 32'hF14, 32'h0);         // unused register
 
-        // ---- frames A and B: blinking cursor ----
+        // frames A and B: blinking cursor
         frame("frame A (blink)", -1, 0);  na = n_cursor;
         frame("frame B (blink)", -1, 1);  nb = n_cursor;
         checks = checks + 1;
@@ -186,12 +174,12 @@ module tb_vga_text;
             $display("FAIL: blinking cursor px per frame = %0d, %0d (expected 16 and 0)", na, nb);
         end
 
-        // ---- frame C: steady cursor ----
+        // frame C: steady cursor
         wait_vblank;
         wr(CTRL, 32'b01);  m_ctrl = 2'b01;
         frame("frame C (steady)", 16, 0);
 
-        // ---- frame D: cursor off, new colours, text changed ----
+        // frame D: cursor off, new colours, text changed
         wait_vblank;
         wr(CTRL, 32'b00);  m_ctrl = 2'b00;
         wr(FG, 32'h0F0);   m_fg = 12'h0F0;

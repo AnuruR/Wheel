@@ -1,16 +1,6 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL boot ROM (16 KB, inferred Block RAM, initialised with $readmemh)
-//
-// Slave side of the PicoRV32 native memory interface. `valid` must already be
-// qualified with the address-decoder select (mem_valid & sel_rom).
-// Synchronous read -> one wait state: ready is asserted the cycle after the
-// request and drops again on the following edge (when PicoRV32 releases
-// mem_valid). Writes are acknowledged but ignored.
-//
-// The init file holds one 32-bit little-endian word per line, e.g. produced by
-// firmware/Makefile.
-// -----------------------------------------------------------------------------
+// 16 KB boot ROM in block RAM, loaded with $readmemh.
+// Synchronous read, so ready comes one cycle after valid. Writes are ignored.
 module boot_rom #(
     parameter INIT_FILE = "firmware/firmware.hex",
     parameter WORDS     = 4096                      // 16 KB

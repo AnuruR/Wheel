@@ -1,16 +1,10 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL timer (base 0x1000_1000) - 32-bit up-counter clocked at 100 MHz
-//
-//   0x00  COUNT    R/W  current count (increments every clock while EN=1)
-//   0x04  COMPARE  R/W  match value
-//   0x08  CTRL     R/W  bit0 EN, bit1 IRQ_EN, bit2 AUTO_RELOAD
-//   0x0C  STATUS   R/W1C bit0 MATCH (set when COUNT == COMPARE while enabled;
-//                        write 1 to clear)
-//
-// AUTO_RELOAD: on a match COUNT restarts at 0 -> period = COMPARE + 1 clocks.
-// irq = MATCH & IRQ_EN (level). Registers honour byte write strobes.
-// -----------------------------------------------------------------------------
+// 32-bit timer at 0x1000_1000
+//   0x00  COUNT    R/W
+//   0x04  COMPARE  R/W
+//   0x08  CTRL     R/W    bit0 EN, bit1 IRQ_EN, bit2 AUTO_RELOAD
+//   0x0C  STATUS   R/W1C  bit0 MATCH
+// With AUTO_RELOAD the period is COMPARE + 1 clocks.
 module timer (
     input  wire        clk,
     input  wire        resetn,

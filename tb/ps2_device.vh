@@ -1,11 +1,4 @@
-// -----------------------------------------------------------------------------
-// Shared behavioural PS/2 device (keyboard side) for testbenches.
-// `include inside a module that defines:
-//   reg ps2_clk_line, ps2_data_line;   (initialise both to 1'b1 = idle)
-// Drives device->host frames: data changes while the clock is high, the host
-// samples on the falling edge. ps2_bit_ns sets the bit period (default 80 us
-// = 12.5 kHz, inside the 10-16.7 kHz PS/2 range).
-// -----------------------------------------------------------------------------
+// PS/2 keyboard model.
 integer ps2_bit_ns = 80000;
 integer ps2_k;
 

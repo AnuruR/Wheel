@@ -1,14 +1,8 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL GPIO peripheral (base 0x1000_0000)
-//
-//   0x00  LED   R/W  [15:0] drives LED[15:0] (byte strobes honoured)
-//   0x04  SW    R    [15:0] slide switches  (2-FF synchronised)
-//   0x08  BTN   R    [4:0]  {BTND, BTNR, BTNL, BTNU, BTNC} (2-FF synchronised)
-//
-// Unused offsets read as 0. One-wait-state PicoRV32 native slave; `valid`
-// must be qualified with the decoder select.
-// -----------------------------------------------------------------------------
+// GPIO at 0x1000_0000
+//   0x00  LED  R/W  [15:0]
+//   0x04  SW   R    [15:0]
+//   0x08  BTN  R    [4:0]  {BTND, BTNR, BTNL, BTNU, BTNC}
 module gpio (
     input  wire        clk,
     input  wire        resetn,

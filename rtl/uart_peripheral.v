@@ -1,23 +1,9 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL UART peripheral (base 0x1000_2000) - full-duplex, 115200 8N1
-//
-//   0x00  TXDATA   W     [7:0] byte to transmit (reads as 0)
-//   0x04  STATUS   R/W1C bit0 TX_BUSY       (R)   transmitter busy
-//                        bit1 RX_VALID      (R)   RX_DATA holds a received byte
-//                        bit2 RX_OVERRUN    (W1C) byte lost: RX FIFO was full
-//                        bit3 RX_FRAME_ERR  (W1C) byte lost: bad stop bit
-//   0x08  RX_DATA  R     [7:0] oldest received byte. Reading it consumes the
-//                        byte; RX_VALID clears once no bytes remain.
-//                        Reads 0 when RX_VALID = 0.
-//
-// Received bytes are queued in an RX_FIFO_DEPTH-entry FIFO so that typing or
-// pasting into the terminal while the CPU is busy printing is not lost.
-//
-// TX: software should poll TX_BUSY before writing TXDATA. As a backstop, a
-// write to TXDATA while the transmitter is busy is stalled (mem_ready
-// withheld) until it can be accepted, so no character is ever dropped.
-// -----------------------------------------------------------------------------
+// UART at 0x1000_2000, 115200 8N1, 16-byte RX FIFO
+//   0x00  TXDATA  W      write while busy stalls the bus
+//   0x04  STATUS  R/W1C  bit0 TX_BUSY, bit1 RX_VALID, bit2 RX_OVERRUN,
+//                        bit3 RX_FRAME_ERR
+//   0x08  RXDATA  R      reading pops the FIFO
 module uart_peripheral #(
     parameter CLKS_PER_BIT  = 868,
     parameter RX_FIFO_DEPTH = 16            // power of two
@@ -42,7 +28,7 @@ module uart_peripheral #(
     wire       access  = valid && !ready;
     wire       is_wr   = (wstrb != 4'b0000);
 
-    // ------------------------------------------------------------------ TX
+    // TX
     reg        tx_start;
     reg  [7:0] tx_data;
     wire       tx_busy_core;
@@ -53,7 +39,7 @@ module uart_peripheral #(
         .clk(clk), .resetn(resetn), .start(tx_start), .data(tx_data),
         .tx(uart_txd), .busy(tx_busy_core));
 
-    // ------------------------------------------------------------------ RX
+    // RX
     wire       rx_byte_valid, rx_frame_err;
     wire [7:0] rx_byte;
 
@@ -77,7 +63,7 @@ module uart_peripheral #(
         if (rx_push) fifo[wr_ptr[FW-1:0]] <= rx_byte;
     end
 
-    // ------------------------------------------------------------ registers
+    // registers
     always @(posedge clk) begin
         if (!resetn) begin
             ready      <= 1'b0;

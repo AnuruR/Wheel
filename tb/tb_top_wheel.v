@@ -1,22 +1,5 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// Board-level testbench: top_wheel running the real compiled shell firmware
-// (firmware/firmware.hex, built by `make fw`), driven only through the
-// Nexys A7 pins, with a terminal model at the true 115200 baud:
-//   UART_TXD_IN  <- behavioural UART driver   (what the user types)
-//   UART_RXD_OUT -> behavioural UART monitor  (what the terminal shows)
-//   PS2_CLK/DATA <- behavioural PS/2 keyboard  (standalone input)
-//   VGA text RAM -> read back to check what the monitor shows
-// Checks: boot banner + prompt (UART and screen), echo, help, sw, btn,
-// led <hex> (incl. 0x prefix), color, peek / poke (incl. misaligned address),
-// uptime (against simulation time, and cleared by reset), backspace / DEL
-// editing, Tab / Esc ignored, the 63-character line limit, bad arguments,
-// unknown command, CR LF handling, PS/2 typing incl. Backspace, Shift,
-// Caps Lock (incl. a held, auto-repeating Caps Lock key), E0 extended keys
-// (arrows ignored, keypad Enter and /), VGA echo + output, VGA scrolling
-// (> 30 lines of output), HS pin running at 31.25 kHz, button pin order, and
-// CPU_RESETN reboot (screen cleared).
-// -----------------------------------------------------------------------------
+// Full system test: runs the real firmware and drives only the board pins.
 module tb_top_wheel;
 
     localparam UART_BIT_NS = 868 * 10;
@@ -49,7 +32,7 @@ module tb_top_wheel;
     `include "uart_driver.vh"
     `include "ps2_device.vh"
 
-    // ---------------------------------------------------- VGA screen model
+    // VGA screen model
     function [7:0] vga_char(input integer row, input integer col);
         integer idx;
         reg [31:0] w;
@@ -115,7 +98,7 @@ module tb_top_wheel;
         end
     endtask
 
-    // ------------------------------------------------- PS/2 keyboard model
+    // PS/2 keyboard model
     localparam K_ENTER = 8'h5A, K_BKSP = 8'h66, K_LSHIFT = 8'h12, K_SPACE = 8'h29,
                K_CAPS  = 8'h58, K_TAB  = 8'h0D, K_ESC    = 8'h76;
 
@@ -136,7 +119,7 @@ module tb_top_wheel;
         $finish;
     end
 
-    // ------------------------------------------------------------ helpers
+    // helpers
     // Strings are passed as a 640-bit vector plus length; char i (0-based,
     // left to right) is s[8*(len-1-i) +: 8].
     localparam SW_ = 8*80;
@@ -300,7 +283,7 @@ module tb_top_wheel;
     initial begin
         uart_mon_echo = 1;
 
-        // ---- boot: banner, hint, prompt ----
+        // boot: banner, hint, prompt
         #200 CPU_RESETN = 1;
         t_boot = $time;
         wait_prompt(0);
@@ -321,7 +304,7 @@ module tb_top_wheel;
                      dut.u_soc.u_vga.cur_y, dut.u_soc.u_vga.cur_x);
         end
 
-        // ---- help (also checks the echo) ----
+        // help (also checks the echo)
         command("help", 4);
         expect_text(mark, {"help", 8'h0D, 8'h0A}, 6);   // echoed input + newline
         expect_text(mark, "Commands:", 9);
@@ -336,7 +319,7 @@ module tb_top_wheel;
         expect_text(mark, "  clear", 7);
         expect_screen("  led <hex>           set LEDs", 30);
 
-        // ---- sw ----
+        // sw
         SW = 16'hBEEF;
         command("sw", 2);
         expect_text(mark, "SW = 0xBEEF", 11);
@@ -344,7 +327,7 @@ module tb_top_wheel;
         command("  sw  ", 6);                          // surrounding spaces
         expect_text(mark, "SW = 0x0042", 11);
 
-        // ---- led <hex> ----
+        // led <hex>
         command("led A5A5", 8);
         expect_text(mark, "LED = 0xA5A5", 12);
         expect_led(16'hA5A5);
@@ -352,14 +335,14 @@ module tb_top_wheel;
         expect_text(mark, "LED = 0x00FF", 12);
         expect_led(16'h00FF);
 
-        // ---- line editing: BS and DEL ----
+        // line editing: BS and DEL
         command({"lex", 8'h08, "d 1234"}, 10);          // "lex<BS>d 1234" -> led 1234
         expect_led(16'h1234);
         expect_text(mark, {8'h08, " ", 8'h08}, 3);     // erase sequence echoed
         command({"led 9", 8'h7F, "8765"}, 10);          // DEL -> led 8765
         expect_led(16'h8765);
 
-        // ---- bad input ----
+        // bad input
         command("led zz", 6);
         expect_text(mark, "error", 5);
         command("led 12345", 9);                       // > 16 bits
@@ -370,11 +353,11 @@ module tb_top_wheel;
         command("foo", 3);
         expect_text(mark, "unknown command: foo", 20);
 
-        // ---- Tab and Esc are ignored by the line editor ----
+        // Tab and Esc are ignored by the line editor
         command({"s", 8'h09, "w", 8'h1B}, 4);
         expect_text(mark, "SW = 0x0042", 11);
 
-        // ---- line limit: 70 chars typed, only the first 63 are kept ----
+        // line limit: 70 chars typed, only the first 63 are kept
         command({"foo", {67{"x"}}}, 70);
         expect_text(mark, {"unknown command: foo", {60{"x"}}}, 80);
         expect_text(mark, {"xxx  (type"}, 10);
@@ -384,7 +367,7 @@ module tb_top_wheel;
             $display("\nFAIL: line buffer kept more than 63 characters");
         end
 
-        // ---- btn: {D,R,L,U,C} = bits 4..0 ----
+        // btn: {D,R,L,U,C} = bits 4..0
         command("btn", 3);
         expect_text(mark, {"BTN = 0x00", 8'h0D}, 11);
         BTNC = 1; BTNR = 1;
@@ -392,7 +375,7 @@ module tb_top_wheel;
         expect_text(mark, {"BTN = 0x09 C R", 8'h0D}, 15);
         BTNC = 0; BTNR = 0;
 
-        // ---- color <fg> <bg> ----
+        // color <fg> <bg>
         command("color 0F0 000", 13);
         expect_text(mark, "FG = 0x0F0  BG = 0x000", 22);
         expect_colors(12'h0F0, 12'h000);
@@ -411,7 +394,7 @@ module tb_top_wheel;
         command("color 0xfff 0", 13);                  // back to white on black
         expect_colors(12'hFFF, 12'h000);
 
-        // ---- peek / poke ----
+        // peek / poke
         command("poke 10000000 BEEF", 18);             // GPIO LED register
         expect_text(mark, "[0x10000000] <- 0x0000BEEF", 26);
         expect_led(16'hBEEF);
@@ -441,10 +424,10 @@ module tb_top_wheel;
         command("peek 1g", 7);
         expect_text(mark, "error", 5);
 
-        // ---- uptime (cycle counter, checked against simulation time) ----
+        // uptime (cycle counter, checked against simulation time)
         check_uptime(t_boot);
 
-        // ---- CR LF counts as one line ending (only one new prompt) ----
+        // CR LF counts as one line ending (only one new prompt)
         mark = rx_count;
         type_str({"sw", 8'h0D, 8'h0A}, 4);
         wait_prompt(mark);
@@ -460,7 +443,7 @@ module tb_top_wheel;
         end
         expect_text(mark, "SW = 0x0042", 11);
 
-        // ---- PS/2 keyboard: "led 43x<BS>21" Enter -> led 4321 ----
+        // PS/2 keyboard: "led 43x<BS>21" Enter -> led 4321
         ps2_bit_ns = 20000;            // 50 kHz: faster than real keyboards, saves sim time
         ps2_command({8'h4B, 8'h24, 8'h23, K_SPACE, 8'h25, 8'h26, 8'h22, K_BKSP,
                      8'h1E, 8'h16}, 10);
@@ -469,7 +452,7 @@ module tb_top_wheel;
         expect_screen("wheel> led 4321", 15);
         expect_screen("LED = 0x4321", 12);
 
-        // ---- PS/2 Shift: Shift+l, e, d -> "LED" (unknown, case-sensitive) ----
+        // PS/2 Shift: Shift+l, e, d -> "LED" (unknown, case-sensitive)
         mark = rx_count;
         ps2_send(K_LSHIFT);
         ps2_tap(8'h4B); ps2_tap(8'h24); ps2_tap(8'h23);
@@ -485,7 +468,7 @@ module tb_top_wheel;
             $display("\nFAIL: PS/2 overrun/error flagged");
         end
 
-        // ---- VGA scrolling: > 30 lines printed, banner scrolled away ----
+        // VGA scrolling: > 30 lines printed, banner scrolled away
         dump_screen;
         checks = checks + 1;
         if (vga_find("WHEEL OS", 8) >= 0) begin
@@ -501,7 +484,7 @@ module tb_top_wheel;
                      dut.u_soc.u_vga.cur_y, dut.u_soc.u_vga.cur_x);
         end
 
-        // ---- VGA_HS pin: 31.25 kHz -> 31 or 32 falling edges in 1 ms ----
+        // VGA_HS pin: 31.25 kHz -> 31 or 32 falling edges in 1 ms
         begin : hs_rate
             integer n_hs, t;
             reg hs_q;
@@ -518,12 +501,12 @@ module tb_top_wheel;
             end
         end
 
-        // ---- PS/2 Caps Lock: tap -> letters upper case ----
+        // PS/2 Caps Lock: tap -> letters upper case
         ps2_tap(K_CAPS);
         ps2_command({8'h4B, 8'h24, 8'h23}, 3);         // l e d -> "LED"
         expect_text(mark, "unknown command: LED", 20);
 
-        // ---- Caps Lock + Shift -> lower case again ----
+        // Caps Lock + Shift -> lower case again
         mark = rx_count;
         ps2_send(K_LSHIFT);
         ps2_tap(8'h1B); ps2_tap(8'h1D);                // s w
@@ -532,13 +515,13 @@ module tb_top_wheel;
         wait_prompt(mark);
         expect_text(mark, "SW = 0x0042", 11);
 
-        // ---- a held Caps Lock auto-repeats its make code: toggle once ----
+        // a held Caps Lock auto-repeats its make code: toggle once
         ps2_send(K_CAPS); ps2_send(K_CAPS); ps2_send(K_CAPS); ps2_send(K_CAPS);
         ps2_send(8'hF0);  ps2_send(K_CAPS);            // -> Caps Lock off
         ps2_command({8'h1B, 8'h1D}, 2);                // s w
         expect_text(mark, "SW = 0x0042", 11);
 
-        // ---- E0 extended keys: arrows ignored (their codes without E0 are
+        // E0 extended keys: arrows ignored (their codes without E0 are
         //      keypad 4 / 8), keypad Enter runs the line ----
         mark = rx_count;
         ps2_tap(8'h1B);                                // s
@@ -551,7 +534,7 @@ module tb_top_wheel;
         expect_row_starts(27, "wheel> sw ", 10);       // nothing between s and w
         expect_row_starts(28, "SW = 0x0042", 11);
 
-        // ---- keypad / (E0 4A); its E0 F0 4A release adds nothing ----
+        // keypad / (E0 4A); its E0 F0 4A release adds nothing
         mark = rx_count;
         ps2_tap(8'h1C);                                // a
         ps2_tap_ext(8'h4A);                            // keypad /
@@ -560,7 +543,7 @@ module tb_top_wheel;
         wait_prompt(mark);
         expect_text(mark, "unknown command: a/b  (type", 27);
 
-        // ---- PS/2 Tab and Esc are ignored by the line editor ----
+        // PS/2 Tab and Esc are ignored by the line editor
         ps2_command({8'h1B, K_TAB, 8'h1D, K_ESC}, 4);  // s Tab w Esc
         expect_text(mark, "SW = 0x0042", 11);
 
@@ -570,14 +553,14 @@ module tb_top_wheel;
             $display("\nFAIL: PS/2 overrun/error flagged");
         end
 
-        // ---- no UART errors were flagged by the hardware ----
+        // no UART errors were flagged by the hardware
         checks = checks + 1;
         if (dut.u_soc.u_uart.rx_overrun || dut.u_soc.u_uart.rx_ferr) begin
             errors = errors + 1;
             $display("\nFAIL: UART overrun/framing error flagged");
         end
 
-        // ---- button pin order {BTND,BTNR,BTNL,BTNU,BTNC} ----
+        // button pin order {BTND,BTNR,BTNL,BTNU,BTNC}
         BTNU = 1; BTND = 1;
         repeat (4) @(posedge CLK100MHZ);
         checks = checks + 1;
@@ -587,7 +570,7 @@ module tb_top_wheel;
         end
         BTNU = 0; BTND = 0;
 
-        // ---- reset button: LEDs clear, shell reboots ----
+        // reset button: LEDs clear, shell reboots
         CPU_RESETN = 0;
         repeat (10) @(posedge CLK100MHZ);
         expect_led(16'h0000);

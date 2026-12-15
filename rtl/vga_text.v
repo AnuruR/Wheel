@@ -1,27 +1,12 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL VGA text console (base 0x1000_3000, 4 KB window) - 80x30 characters
-// of 8x16 pixels on a 640x480 @ 60 Hz display, 12-bit RGB (Nexys A7 VGA DAC).
-//
-//   0x000-0x95F  TEXT      R/W  character codes, one byte per cell,
-//                               cell address = row * 80 + col (byte lanes OK)
-//   0xF00        CTRL      R/W  bit0 CURSOR_EN, bit1 CURSOR_BLINK (reset: 11)
-//   0xF04        CURSOR_X  R/W  [6:0] cursor column (0-79)
-//   0xF08        CURSOR_Y  R/W  [4:0] cursor row    (0-29)
-//   0xF0C        FG_COLOR  R/W  [11:0] {R,G,B} foreground (reset 0xFFF)
-//   0xF10        BG_COLOR  R/W  [11:0] {R,G,B} background (reset 0x000)
-//
-// The cursor is an underscore on the bottom two scan lines of its cell; with
-// CURSOR_BLINK it toggles every 2^BLINK_BIT frames (~0.27 s at BLINK_BIT=4).
-//
-// Text buffer: 1024 x 32-bit dual-port Block RAM (port A = CPU with byte
-// enables, port B = video read). Only 2400 bytes are displayed.
-//
-// Video pipeline: everything runs on the 100 MHz clock; a pixel lasts 4 clocks
-// (pixel_tick). After the timing counters move to a new pixel, the text RAM
-// (1 clk) and font ROM (1 clk) lookups complete well before the next tick,
-// where RGB, HS and VS are registered together -> 1 pixel latency, no skew.
-// -----------------------------------------------------------------------------
+// 80x30 text console at 0x1000_3000 (8x16 font, 12-bit colour)
+//   0x000-0x95F  text, one byte per cell (row * 80 + col)
+//   0xF00        CTRL      bit0 cursor enable, bit1 blink
+//   0xF04        CURSOR_X
+//   0xF08        CURSOR_Y
+//   0xF0C        FG_COLOR
+//   0xF10        BG_COLOR
+// Output lags the timing counters by one pixel (RGB and syncs together).
 module vga_text #(
     parameter BLINK_BIT = 4
 ) (
@@ -45,7 +30,7 @@ module vga_text #(
     localparam REG_CTRL = 8'h00, REG_CURX = 8'h04, REG_CURY = 8'h08,
                REG_FG   = 8'h0C, REG_BG   = 8'h10;
 
-    // ------------------------------------------------------------ timing
+    // timing
     wire       pixel_tick, hsync, vsync, active;
     wire [9:0] x, y;
 
@@ -53,7 +38,7 @@ module vga_text #(
         .clk(clk), .resetn(resetn), .pixel_tick(pixel_tick), .x(x), .y(y),
         .hsync(hsync), .vsync(vsync), .active_video(active));
 
-    // ------------------------------------------------------- registers
+    // registers
     reg  [1:0]  ctrl;
     reg  [6:0]  cur_x;
     reg  [4:0]  cur_y;
@@ -107,7 +92,7 @@ module vga_text #(
         end
     end
 
-    // ----------------------------------------------------- text RAM
+    // text RAM
     reg  [31:0] tram [0:1023];
     reg  [31:0] ram_q, vram_q;
     integer i;
@@ -135,11 +120,11 @@ module vga_text #(
 
     wire [7:0] chr  = vram_q[8*cell_idx[1:0] +: 8];
 
-    // ----------------------------------------------------- font ROM
+    // font ROM
     wire [7:0] font_q;
     font_rom u_font (.clk(clk), .addr({chr[6:0], y[3:0]}), .data(font_q));
 
-    // ------------------------------------------------------ cursor
+    // cursor
     reg [7:0] frame_cnt;
     always @(posedge clk) begin
         if (!resetn)                                  frame_cnt <= 8'd0;
@@ -150,7 +135,7 @@ module vga_text #(
     wire cursor_px = ctrl[0] && blink_on && (col == cur_x) && (row == cur_y) &&
                      (y[3:1] == 3'b111);                         // scan lines 14-15
 
-    // ------------------------------------------------- output stage
+    // output stage
     wire        pixel_on = font_q[3'd7 - x[2:0]] | cursor_px;
     wire [11:0] rgb      = !active ? 12'h000 : (pixel_on ? fg : bg);
 

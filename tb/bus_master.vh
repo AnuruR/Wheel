@@ -1,11 +1,4 @@
-// -----------------------------------------------------------------------------
-// Shared behavioural PicoRV32-native bus master for unit testbenches.
-// `include inside a testbench module that declares:
-//   reg clk; reg valid; reg [31:0] addr, wdata; reg [3:0] wstrb;
-//   wire ready; wire [31:0] rdata; integer errors, checks;
-// Provides: xfer(), wr(), rd(), rd_check(); result of the last access in
-// xfer_q, number of non-ready edges seen in wait_cycles.
-// -----------------------------------------------------------------------------
+// Bus master tasks shared by the peripheral testbenches.
 reg [31:0] xfer_q;
 integer    wait_cycles;
 integer    bus_timeout = 100;

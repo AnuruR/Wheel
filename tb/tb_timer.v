@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for timer.
+// Testbench for timer.
 module tb_timer;
 
     localparam BASE = 32'h1000_1000;

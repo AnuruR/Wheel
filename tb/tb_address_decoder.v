@@ -1,6 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for address_decoder: probes every region boundary
-// plus the gaps between regions and checks the one-hot select vector.
+// Testbench for address_decoder.
 module tb_address_decoder;
 
     reg  [31:0] addr;

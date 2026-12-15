@@ -1,5 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for gpio.
+// Testbench for gpio.
 module tb_gpio;
 
     reg clk = 0, resetn = 0;

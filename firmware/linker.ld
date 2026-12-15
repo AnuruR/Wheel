@@ -1,10 +1,4 @@
-/*
- * linker.ld - WHEEL SoC memory layout
- *
- * Code and read-only data execute in place from the 16 KB boot ROM.
- * .data is stored in ROM and copied to RAM by start.S; .bss is zeroed there.
- * The stack grows down from the top of the 64 KB RAM.
- */
+/* Code runs from ROM; .data, .bss and the stack live in RAM. */
 OUTPUT_ARCH(riscv)
 ENTRY(_start)
 

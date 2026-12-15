@@ -1,11 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for font_rom.
-//   * one-clock synchronous read latency
-//   * addressing {char, row} and bit order (bit 7 = leftmost pixel), using
-//     hand-checked rows of 'A', '_', '|' and 'g' (descender)
-//   * every printable glyph 0x21-0x7E has pixels; space and the control /
-//     DEL codes are completely blank; nothing is X
-//   * renders "WHEEL" to the log for a visual check
+// Testbench for font_rom.
 module tb_font_rom;
 
     reg clk = 0;

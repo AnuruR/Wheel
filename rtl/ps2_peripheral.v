@@ -1,18 +1,7 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL PS/2 keyboard peripheral (base 0x1000_4000) - receive only
-//
-//   0x00  RX_DATA  R      [7:0] oldest received scancode byte. Reading it
-//                         consumes the byte; RX_VALID clears once no bytes
-//                         remain. Reads 0 when RX_VALID = 0.
-//   0x04  STATUS   R/W1C  bit0 RX_VALID   (R)   a scancode byte is waiting
-//                         bit1 RX_OVERRUN (W1C) byte lost: FIFO was full
-//                         bit2 RX_ERROR   (W1C) frame dropped (parity /
-//                                               start / stop / timeout)
-//
-// Bytes are queued in an RX_FIFO_DEPTH-entry FIFO, so multi-byte sequences
-// (e.g. E0 F0 74) are not lost while the CPU is busy (e.g. scrolling).
-// -----------------------------------------------------------------------------
+// PS/2 keyboard at 0x1000_4000, receive only, 16-byte FIFO
+//   0x00  RX_DATA  R      scancode byte, reading pops the FIFO
+//   0x04  STATUS   R/W1C  bit0 RX_VALID, bit1 RX_OVERRUN, bit2 RX_ERROR
 module ps2_peripheral #(
     parameter RX_FIFO_DEPTH  = 16,          // power of two
     parameter FILTER_CYCLES  = 100,
@@ -38,7 +27,7 @@ module ps2_peripheral #(
     wire       access  = valid && !ready;
     wire       is_wr   = (wstrb != 4'b0000);
 
-    // ---- receiver ----
+    // receiver
     wire       rx_valid_pulse, rx_error_pulse;
     wire [7:0] rx_byte;
 
@@ -46,7 +35,7 @@ module ps2_peripheral #(
         .clk(clk), .resetn(resetn), .ps2_clk(ps2_clk), .ps2_data(ps2_data),
         .valid(rx_valid_pulse), .data(rx_byte), .error(rx_error_pulse));
 
-    // ---- FIFO ----
+    // FIFO
     reg  [7:0]  fifo [0:RX_FIFO_DEPTH-1];
     reg  [FW:0] wr_ptr, rd_ptr;
     wire        fifo_empty = (wr_ptr == rd_ptr);

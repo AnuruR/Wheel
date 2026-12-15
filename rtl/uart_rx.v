@@ -1,17 +1,5 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL UART receiver - 8N1, LSB first.
-// Default CLKS_PER_BIT = 868  ->  115200 baud from 100 MHz.
-//
-//  * `rx` is asynchronous; it passes through a two-flop synchroniser.
-//  * A falling edge starts a frame; the start bit is re-checked half a bit
-//    later, so glitches shorter than ~half a bit are rejected.
-//  * Each data bit and the stop bit are sampled in their centre.
-//  * Good frame  -> `valid` pulses for one clock with the byte on `data`.
-//  * Bad stop bit -> `frame_err` pulses for one clock, the byte is dropped,
-//    and the receiver waits for the line to return high (e.g. after a BREAK)
-//    before looking for the next start bit.
-// -----------------------------------------------------------------------------
+// UART receiver, 8N1. Samples each bit in the middle; 868 clocks = 115200 baud.
 module uart_rx #(
     parameter CLKS_PER_BIT = 868
 ) (

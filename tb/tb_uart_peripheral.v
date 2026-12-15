@@ -1,11 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for uart_peripheral (full-duplex memory-mapped UART).
-//  1. Polled transmit of a string (software-style TX_BUSY polling).
-//  2. Back-to-back writes with no polling: the bus must stall, not drop bytes.
-//  3. Register map: STATUS bit, TXDATA reads 0, unused offsets read 0.
-//  4. RX: RX_VALID set on reception, RX_DATA returns the byte and reading it
-//     clears RX_VALID; FIFO preserves order; overflow sets RX_OVERRUN (W1C);
-//     bad stop bit sets RX_FRAME_ERR (W1C); RX works while TX is active.
+// Testbench for uart_peripheral.
 module tb_uart_peripheral;
 
     localparam CLKS_PER_BIT = 868;
@@ -105,7 +99,7 @@ module tb_uart_peripheral;
             end
         end
 
-        // ------------------------------------------------------------ RX
+        // RX
         rd_check(BASE + 4, 32'h0);
 
         // single byte: RX_VALID sets, read returns byte, RX_VALID clears

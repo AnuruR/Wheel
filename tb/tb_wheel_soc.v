@@ -1,14 +1,5 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// SoC integration testbench: runs the hand-assembled payload sim/soc_dummy.hex
-// on the real PicoRV32 inside wheel_soc and checks that the CPU
-//   1. fetches from boot ROM and executes,
-//   2. writes/reads RAM (word + byte store) and drives LED = 0x05A5 then 0x3CA5,
-//   3. survives an unmapped load (bus does not hang, reads 0),
-//      writes + reads back the VGA text buffer and reads PS/2 STATUS,
-//   4. enters the switch->LED mirror loop (LEDs follow SW changes),
-//   5. never traps.
-// -----------------------------------------------------------------------------
+// SoC test using the small program in sim/soc_dummy.hex.
 module tb_wheel_soc;
 
     reg clk = 0, resetn = 0;
@@ -32,7 +23,7 @@ module tb_wheel_soc;
 
     always @(posedge clk) cyc = cyc + 1;
 
-    // ---- record the first distinct LED values the CPU writes ----
+    // record the first distinct LED values the CPU writes
     reg [15:0] led_hist [0:7];
     integer    n_led = 0;
     reg [15:0] led_q = 16'h0000;
@@ -44,7 +35,7 @@ module tb_wheel_soc;
         end
     end
 
-    // ---- bus watchdog: count instruction fetches, catch stalls / traps ----
+    // bus watchdog: count instruction fetches, catch stalls / traps
     integer n_fetch = 0, stall = 0;
     always @(posedge clk) if (resetn) begin
         if (dut.mem_valid && dut.mem_ready && dut.mem_instr) n_fetch = n_fetch + 1;

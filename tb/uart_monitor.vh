@@ -1,12 +1,4 @@
-// -----------------------------------------------------------------------------
-// Shared behavioural 8N1 UART receiver for testbenches.
-// `include inside a module that defines:
-//   localparam UART_BIT_NS = <bit period in ns>;
-//   wire uart_line;      (the serial line to monitor, idle high)
-//   integer errors;
-// Received bytes are appended to rx_buf[0..rx_count-1]; framing errors are
-// counted in `errors`. Samples each bit in its centre.
-// -----------------------------------------------------------------------------
+// UART receiver model (watches the DUT's tx pin).
 localparam RX_BUF_LEN = 16384;
 reg [7:0] rx_buf [0:RX_BUF_LEN-1];
 integer   rx_count = 0;

@@ -1,13 +1,6 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL board top - Digilent Nexys A7-100T
-// Port names match the Digilent master XDC (see constraints/wheel.xdc).
-//
-// CPU_RESETN (active-low push button) is synchronised to CLK100MHZ with
-// asynchronous assertion and synchronous release, then fed to the SoC as an
-// active-low synchronous reset (PicoRV32 convention). Internally the
-// "reset asserted" condition is therefore rst = ~resetn (active high).
-// -----------------------------------------------------------------------------
+// Board top level for the Nexys A7-100T.
+// Reset is asserted asynchronously and released synchronously.
 module top_wheel #(
     parameter ROM_INIT = "firmware.hex"
 ) (
@@ -31,7 +24,7 @@ module top_wheel #(
     input  wire        PS2_DATA
 );
 
-    // ---- reset: active-low pin -> active-high internal -> synchronised ----
+    // reset: active-low pin -> active-high internal -> synchronised
     wire rst_async = ~CPU_RESETN;
     reg  [3:0] rst_sync = 4'hF;
     always @(posedge CLK100MHZ or posedge rst_async) begin

@@ -1,15 +1,6 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL SoC - PicoRV32 (RV32I) + boot ROM + RAM + GPIO + timer + UART
-//             + VGA text console + PS/2 keyboard
-//
-// The PicoRV32 native bus is decoded by address_decoder; every slave gets
-// valid = mem_valid & sel_x and returns a registered single-cycle ready.
-// Exactly one slave is selected per address, so mem_ready is the OR of all
-// ready lines and mem_rdata is muxed by the (stable during the access) select.
-// Accesses to unmapped addresses are completed by a dummy responder that
-// returns 0, so a stray pointer cannot hang the bus.
-// -----------------------------------------------------------------------------
+// SoC: PicoRV32, address decoder and peripherals.
+// Every slave answers with a one-cycle ready pulse.
 module wheel_soc #(
     parameter ROM_INIT          = "firmware/firmware.hex",
     parameter UART_CLKS_PER_BIT = 868                   // 115200 @ 100 MHz
@@ -34,7 +25,7 @@ module wheel_soc #(
     output wire        trap             // CPU halted on an exception
 );
 
-    // ------------------------------------------------------------------ CPU
+    // CPU
     wire        mem_valid, mem_instr, mem_ready;
     wire [31:0] mem_addr, mem_wdata, mem_rdata;
     wire [3:0]  mem_wstrb;
@@ -68,7 +59,7 @@ module wheel_soc #(
         .trace_valid(), .trace_data()
     );
 
-    // -------------------------------------------------------------- decoder
+    // decoder
     wire sel_rom, sel_ram, sel_gpio, sel_timer, sel_uart, sel_vga, sel_ps2, sel_none;
 
     address_decoder u_dec (
@@ -76,7 +67,7 @@ module wheel_soc #(
         .sel_timer(sel_timer), .sel_uart(sel_uart), .sel_vga(sel_vga), .sel_ps2(sel_ps2),
         .sel_none(sel_none));
 
-    // --------------------------------------------------------------- slaves
+    // slaves
     wire        rom_ready, ram_ready, gpio_ready, timer_ready, uart_ready, vga_ready, ps2_ready;
     wire [31:0] rom_rdata, ram_rdata, gpio_rdata, timer_rdata, uart_rdata, vga_rdata, ps2_rdata;
     reg         none_ready;
@@ -120,7 +111,7 @@ module wheel_soc #(
         else         none_ready <= mem_valid && sel_none && !none_ready;
     end
 
-    // ------------------------------------------------------ response mux
+    // response mux
     assign mem_ready = rom_ready | ram_ready | gpio_ready | timer_ready |
                        uart_ready | vga_ready | ps2_ready | none_ready;
 

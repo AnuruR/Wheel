@@ -1,10 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for ps2_peripheral (memory-mapped PS/2 receiver).
-//   * RX_VALID sets on a scancode, RX_DATA returns it, reading clears RX_VALID
-//   * a write to RX_DATA does not consume a byte; empty RX_DATA reads 0
-//   * a full key press/release sequence (1C F0 1C) is queued in order
-//   * overflow: FIFO depth + 2 bytes -> first 16 kept, RX_OVERRUN (W1C)
-//   * a parity error sets RX_ERROR (W1C) and queues nothing
+// Testbench for ps2_peripheral.
 module tb_ps2_peripheral;
 
     localparam BASE = 32'h1000_4000;

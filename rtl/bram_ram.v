@@ -1,13 +1,5 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL main RAM (64 KB, inferred Block RAM with byte write enables)
-//
-// Slave side of the PicoRV32 native memory interface. `valid` must already be
-// qualified with the decoder select (mem_valid & sel_ram). mem_wstrb selects
-// the byte lanes to write; wstrb == 0 means read.
-// Same one-wait-state handshake as boot_rom. The coding style (per-byte write
-// enable in a loop + registered read) matches Vivado's byte-write BRAM template.
-// -----------------------------------------------------------------------------
+// 64 KB RAM in block RAM with byte write strobes.
 module bram_ram #(
     parameter WORDS = 16384                         // 64 KB
 ) (

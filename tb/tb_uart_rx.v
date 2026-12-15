@@ -1,10 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for uart_rx (115200 baud @ 100 MHz).
-//   1. All 256 byte values, back-to-back frames (1 stop bit), nominal baud
-//   2. Sender baud error of -3 % and +3 % (well inside 8N1 tolerance)
-//   3. Glitch rejection: short low pulses on an idle line produce nothing
-//   4. Framing error: bad stop bit -> frame_err pulse, no valid, and a held
-//      low line (BREAK) does not produce phantom bytes; recovery afterwards
+// Testbench for uart_rx.
 module tb_uart_rx;
 
     localparam CLKS_PER_BIT = 868;

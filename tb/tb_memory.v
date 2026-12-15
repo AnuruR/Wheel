@@ -1,12 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for boot_rom + bram_ram.
-// A behavioural bus master mimics PicoRV32's native interface (hold valid
-// until ready, sample rdata on the ready edge). Checks:
-//   * ROM contents match the init file (sim/rom_test.hex: word i = A5A50000+i)
-//   * ROM ignores writes
-//   * RAM word writes / reads across the whole range
-//   * RAM byte and half-word write strobes
-//   * ready is a single-cycle pulse, one wait state after the request
+// Testbench for boot_rom and bram_ram.
 module tb_memory;
 
     reg clk = 0, resetn = 0;
@@ -85,7 +78,7 @@ module tb_memory;
         resetn = 1;
         @(posedge clk);
 
-        // --- ROM ---
+        // ROM
         rd_check(32'h0000_0000, 32'hA5A5_0000);
         if (wait_cycles != 1) begin
             errors = errors + 1;
@@ -97,7 +90,7 @@ module tb_memory;
         wr      (32'h0000_0008, 32'hDEAD_BEEF, 4'hF);   // must be ignored
         rd_check(32'h0000_0008, 32'hA5A5_0002);
 
-        // --- RAM: word writes over the whole range ---
+        // RAM: word writes over the whole range
         for (i = 0; i < 16384; i = i + 1021)
             wr(32'h0001_0000 + i*4, 32'h1234_0000 ^ (i * 32'h0001_0101), 4'hF);
         for (i = 0; i < 16384; i = i + 1021)
@@ -105,7 +98,7 @@ module tb_memory;
         wr      (32'h0001_FFFC, 32'hCAFE_F00D, 4'hF);
         rd_check(32'h0001_FFFC, 32'hCAFE_F00D);
 
-        // --- RAM: byte / half-word strobes ---
+        // RAM: byte / half-word strobes
         wr      (32'h0001_0040, 32'h0000_0000, 4'hF);
         wr      (32'h0001_0040, 32'hxxxx_xx11, 4'b0001);
         rd_check(32'h0001_0040, 32'h0000_0011);

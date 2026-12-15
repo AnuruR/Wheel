@@ -1,11 +1,5 @@
 `timescale 1ns / 1ps
-// -----------------------------------------------------------------------------
-// WHEEL UART transmitter - 8N1, LSB first.
-// Default CLKS_PER_BIT = 868  ->  100 MHz / 868 = 115207 baud (+0.006 %).
-//
-// Pulse `start` for one cycle while `busy` is low to send `data`.
-// `busy` is high from the cycle after `start` until the stop bit has finished.
-// -----------------------------------------------------------------------------
+// UART transmitter, 8N1. Pulse start while busy is low.
 module uart_tx #(
     parameter CLKS_PER_BIT = 868
 ) (

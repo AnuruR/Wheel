@@ -1,10 +1,4 @@
-// -----------------------------------------------------------------------------
-// Shared behavioural 8N1 UART transmitter (drives a DUT's RX pin).
-// `include inside a module that defines:
-//   reg uart_drv_line;            (initialise to 1'b1 = idle)
-// Bit period defaults to 115200 baud and may be changed at run time through
-// uart_drv_bit_ns (e.g. to test baud-rate tolerance).
-// -----------------------------------------------------------------------------
+// UART sender model (drives the DUT's rx pin).
 integer uart_drv_bit_ns = 8680;
 integer uart_drv_i;
 

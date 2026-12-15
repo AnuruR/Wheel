@@ -1,12 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for vga_timing (640x480 @ 60 Hz, 25 MHz tick).
-// Runs a little over one full frame and checks:
-//   * pixel_tick is a single-cycle pulse exactly every 4 clocks
-//   * x counts 0..799, y counts 0..524, counters move only on pixel_tick
-//   * hsync low exactly for x in [656,752)  (96 px), active low
-//   * vsync low exactly for y in [490,492)  (2 lines), active low
-//   * active_video exactly for x<640 && y<480 -> 640*480 active pixels/frame
-//   * line period 3200 clocks (31.25 kHz), frame period 1,680,000 clocks
+// Testbench for vga_timing.
 module tb_vga_timing;
 
     reg clk = 0, resetn = 0;

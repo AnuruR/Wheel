@@ -1,31 +1,10 @@
-/*
- * main.c - WHEEL OS (bare metal): standalone VGA + PS/2 keyboard shell
- *
- * Output goes to the 80x30 VGA text console (and is mirrored to the UART,
- * 115200 8N1, for debugging). Input comes from the PS/2 keyboard (USB
- * keyboard on the Nexys A7 "USB HOST" port) or from the UART.
- *
- * Commands:
- *   help               list commands
- *   sw                 print the slide-switch register in hex
- *   btn                print the push-button register in hex + names held
- *   led <hex>          write a 16-bit hex value to the LEDs (e.g. "led A5A5")
- *   color <fg> <bg>    set the 12-bit RGB text / background colours
- *   peek <addr>        read a 32-bit word (word-aligned hex address)
- *   poke <addr> <val>  write a 32-bit word (word-aligned hex address)
- *   uptime             time since reset, from the CPU cycle counter
- *   clear              clear the screen
- *
- * Line editing: characters are echoed as typed, Backspace erases, Enter (or
- * CR / LF / CR LF on the UART) runs the line.
- */
+/* Shell for the WHEEL SoC. Output goes to VGA and UART, input comes from
+ * the PS/2 keyboard or UART. */
 #include "wheel.h"
 
 #define LINE_MAX 64
 
-/* ======================================================================== */
-/* UART (debug mirror / secondary input)                                     */
-/* ======================================================================== */
+/* UART (debug mirror / secondary input) */
 
 static void uart_putc(char c)
 {
@@ -50,9 +29,7 @@ char uart_getchar(void)
     return c;
 }
 
-/* ======================================================================== */
-/* VGA text console                                                          */
-/* ======================================================================== */
+/* VGA text console */
 
 static int vga_col, vga_row;
 
@@ -126,9 +103,7 @@ void vga_putc(char c)
     vga_update_cursor();
 }
 
-/* ======================================================================== */
-/* PS/2 keyboard (scan code set 2)                                           */
-/* ======================================================================== */
+/* PS/2 keyboard (scan code set 2) */
 
 static const char ps2_map[128] = {
     [0x1C] = 'a', [0x32] = 'b', [0x21] = 'c', [0x23] = 'd', [0x24] = 'e',
@@ -239,9 +214,7 @@ char ps2_get_ascii(void)
     return c;
 }
 
-/* ======================================================================== */
-/* Console = VGA (+ UART mirror) out, PS/2 keyboard or UART in               */
-/* ======================================================================== */
+/* Console = VGA (+ UART mirror) out, PS/2 keyboard or UART in */
 
 static void console_putc(char c)
 {
@@ -291,9 +264,7 @@ static char console_getchar(void)
     }
 }
 
-/* ======================================================================== */
-/* Small string helpers (no libc)                                            */
-/* ======================================================================== */
+/* Small string helpers (no libc) */
 
 static int str_eq(const char *a, const char *b)
 {
@@ -355,9 +326,7 @@ static int parse_hex2(const char *s, uint32_t *a, uint32_t *b)
     return 0;
 }
 
-/* ======================================================================== */
-/* Line input                                                                */
-/* ======================================================================== */
+/* Line input */
 
 static int read_line(char *buf, int max)
 {
@@ -395,9 +364,7 @@ static int read_line(char *buf, int max)
     }
 }
 
-/* ======================================================================== */
-/* Commands                                                                  */
-/* ======================================================================== */
+/* Commands */
 
 static void cmd_help(const char *arg);
 static void cmd_sw(const char *arg);
@@ -643,9 +610,7 @@ static void execute(char *line)
     console_puts("  (type 'help')\n");
 }
 
-/* ======================================================================== */
-/* main                                                                      */
-/* ======================================================================== */
+/* main */
 
 int main(void)
 {

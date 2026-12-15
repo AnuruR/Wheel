@@ -1,12 +1,4 @@
-/*
- * start.S - WHEEL reset entry point
- *
- * PicoRV32 resets to 0x0000_0000 (PROGADDR_RESET). We:
- *   1. set up the stack pointer (top of RAM, from linker.ld),
- *   2. copy initialised .data from its load address in ROM to RAM,
- *   3. zero .bss,
- *   4. call main(); if main ever returns, spin forever.
- */
+/* Reset entry: set sp, copy .data, clear .bss, call main. */
     .section .text.start, "ax"
     .globl  _start
 _start:

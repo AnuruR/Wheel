@@ -1,9 +1,5 @@
 `timescale 1ns / 1ps
-// Self-checking testbench for uart_tx at the real 115200-baud setting.
-// Checks every transmitted byte with an independent receiver model, and checks
-// exact bit timing: each frame's start-bit falling edge to busy deassertion
-// must be exactly 10 * CLKS_PER_BIT clocks, and every line transition must
-// land on a bit boundary.
+// Testbench for uart_tx, including exact bit timing.
 module tb_uart_tx;
 
     localparam CLKS_PER_BIT = 868;
@@ -24,7 +20,7 @@ module tb_uart_tx;
 
     `include "uart_monitor.vh"
 
-    // --- timing checker -----------------------------------------------------
+    // timing checker
     integer cyc = 0, frame_start = 0, k;
     reg tx_q = 1, busy_q = 0;
     always @(posedge clk) begin
