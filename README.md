@@ -22,6 +22,19 @@ make flash      # write to QSPI flash (set jumper JP1 to QSPI)
 `make` finds Vivado on `PATH` or under `/opt/Xilinx`. To use the Vivado GUI,
 run `make project` and then `make gui`.
 
+To skip Vivado's start-up when loading, use
+[openFPGALoader](https://github.com/trabucayre/openFPGALoader) instead of
+`make program` and `make flash`:
+
+```sh
+openFPGALoader -b nexys_a7_100 --detect                              # is the FPGA visible?
+openFPGALoader -b nexys_a7_100 build/top_wheel.bit                   # load over JTAG
+openFPGALoader -b nexys_a7_100 -f --verify -r build/top_wheel.bit    # write flash, verify, reboot
+```
+
+Close the Vivado Hardware Manager first, since only one program can use the
+JTAG cable at a time.
+
 Plug the keyboard into the USB HOST port. The same console is also available
 over the USB serial port:
 
